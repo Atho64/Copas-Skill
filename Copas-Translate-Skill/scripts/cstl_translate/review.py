@@ -42,8 +42,7 @@ DEFAULT_SOFT_BLOCK_CJK = ["jp_punct", "odd_quotes"]
 DEFAULT_LEAK_FILES = ["DEFECT_TAXONOMY.md", "AI_FLAVOR_CHECKLIST.md", "EXAMPLES.md"]
 
 CATEGORY_RE = re.compile(
-    r"(?:reclassif\w*\s+as|change\s+to|downgrade\s+to|upgrade\s+to|ubah\s+ke|turun\s+ke|naik\s+ke|降为|升为|改为|应为|应归|归为|as)\s*([ABCD])(?![A-Za-z])",
-    re.I,
+    r"(?:\b(?i:reclassif\w*\s+as|change\s+to|downgrade\s+to|upgrade\s+to|ubah\s+ke|turun\s+ke|naik\s+ke|as)\b|降为|升为|改为|应为|应归|归为)\s*([ABCD])(?![A-Za-z])"
 )
 SEVERITY_RE = re.compile(
     r"(?:severity|sev)\D{0,8}([123])\D{0,8}(?:to|->|→|ke|改为|降为|应为)\s*([123])",

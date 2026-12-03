@@ -451,6 +451,20 @@ class PipelineSystemTests(unittest.TestCase):
         led = self.run_cli("review", "ledger", self.project).stdout
         self.assertIn("12,000", led)
 
+    def test_category_re_ignores_substring_as_and_lowercase_article(self):
+        for text in ("was a typo", "has B energy", "kelas C", "atas A", "reads as a natural line"):
+            self.assertIsNone(review.CATEGORY_RE.search(text), msg=text)
+        for text, expected in (
+            ("reclassify as C", "C"),
+            ("Downgrade to B", "B"),
+            ("ubah ke D", "D"),
+            ("降为C", "C"),
+            ("keep as C", "C"),
+        ):
+            m = review.CATEGORY_RE.search(text)
+            self.assertIsNotNone(m, msg=text)
+            self.assertEqual(m.group(1), expected)
+
 
 if __name__ == "__main__":
     unittest.main()
