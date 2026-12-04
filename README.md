@@ -21,14 +21,14 @@ Localization rules (pronoun/register matrix, native Indonesian SFX/onomatopoeia,
 
 ```text
 Pakai skill Copas-Translate-Skill untuk menerjemahkan "[path/ke/project.copas]" dari awal sampai selesai ([Jepang -> Indonesia], VNDB: "[vXXXX atau judul VN]").
-Ambil cast dari VNDB (`glossary vndb`), siapkan `glossary.locked.json` + `CATATAN_CERITA.md` + `STYLE_GUIDE.md`, kerjakan 1000 baris awal dulu dan tampilkan ringkasan gaya/sapaan + contoh dialognya untuk ACC (Mode A), lalu setelah di-ACC selesaikan sisanya sampai lolos QA (`verify`, `scan`, `audit`), jalankan `polish` (`--stage polish`) dulu lalu Adversarial Review (`review --mode slim`), tampilkan `review_ALL.md` untuk saya `pick` dulu sebelum diekspor ke `.zip` berisi `.copas` saja (`export --format copas-zip`).
+Ambil cast dari VNDB (`glossary vndb`), siapkan `glossary.locked.json` + `CATATAN_CERITA.md` + `STYLE_GUIDE.md`, kerjakan 1000 baris awal dulu dan tampilkan ringkasan gaya/sapaan + contoh dialognya untuk ACC (Mode A), lalu setelah di-ACC selesaikan sisanya sampai lolos QA (`verify`, `scan`, `audit`), jalankan Adversarial Review (`review --mode slim`), tampilkan `review_ALL.md` untuk saya `pick` dulu sebelum diekspor ke `.zip` berisi `.copas` saja (`export --format copas-zip`).
 ```
 
-### Polishing & QA Only (Already Translated `.copas`)
+### QA & Adversarial Review Only (Already Translated `.copas`)
 
 ```text
-Pakai skill Copas-Translate-Skill untuk polishing dan QA saja pada "[path/ke/project.copas]" yang sudah diterjemahkan ([Jepang -> Indonesia], VNDB opsional: "[vXXXX atau judul VN]").
-Ambil glosarium dari proyek (`glossary from-project`, opsional `glossary vndb --merge`) dan buat `CATATAN_CERITA.md` dari terjemahan yang ada (`precedents`), jalankan QA mekanis (`verify`, `scan --mode all`, `audit`, `glossary lint`), lanjutkan `polish` (`--stage polish`) lalu Adversarial Review (`review --mode slim`), tampilkan `review_ALL.md` untuk saya `pick` dulu, verifikasi ulang (`verify`, `audit`), lalu ekspor ke `.zip` berisi `.copas` saja (`export --format copas-zip`).
+Pakai skill Copas-Translate-Skill untuk QA dan review saja pada "[path/ke/project.copas]" yang sudah diterjemahkan ([Jepang -> Indonesia], VNDB opsional: "[vXXXX atau judul VN]").
+Ambil glosarium dari proyek (`glossary from-project`, opsional `glossary vndb --merge`) dan buat `CATATAN_CERITA.md` dari terjemahan yang ada (`precedents`), jalankan QA mekanis (`verify`, `scan --mode all`, `audit`, `glossary lint`), lanjutkan Adversarial Review (`review --mode slim`), tampilkan `review_ALL.md` untuk saya `pick` dulu, verifikasi ulang (`verify`, `audit`), lalu ekspor ke `.zip` berisi `.copas` saja (`export --format copas-zip`).
 ```
 
 Development checks (run inside a skill folder that has `tests/`):
