@@ -660,7 +660,7 @@ def make_bundle(
     rows = load_translations(src_json)
     nums = [int(r["line_num"]) for r in rows] if rows else [0]
     task = "ai-check" if stage in ("polish", "review") else "translate"
-    pinfo = project_prompt_info(data, task, len(rows))
+    pinfo = project_prompt_info(data, task, len(rows), include_contract=False)
 
     parts = [
         f"# {stage} bundle — {os.path.basename(src_json)} ({len(rows)} lines, {min(nums)}–{max(nums)})",

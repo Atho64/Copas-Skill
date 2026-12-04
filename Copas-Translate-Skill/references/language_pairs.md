@@ -9,10 +9,10 @@ Primary focus: **Japanese → Indonesian (`ja-id`)**, with dedicated rules for *
 ### 1. Pronouns & Address Matrix (Speaker × Addressee)
 Never impose one global `aku/kamu` or `saya/Anda` pair. Track each speaker-addressee pair in `CATATAN_CERITA.md`:
 - **Zero-pronoun preference**: omit subjects/objects when Indonesian reads naturally without them (`食べる？` → `"Mau makan?"`, not `"Apakah kamu mau makan?"`).
-- **Intimate / peers / family**: `aku / kamu` or `aku / kau` (or `aku / [nama]` / kinship `Kak`, `Bang`, `Dik`). Reserve `gue / lo` strictly for modern/rough characters whose setting calls for it.
-- **Polite / seniors / workplace / strangers**: `saya / Anda` only for truly stiff/official distance; more often `saya / Pak|Bu|Kak|Mbak|Mas|[nama]-san` or role titles.
+- **Intimate / peers / family**: `aku / kamu` or `aku / kau` (or `aku / [nama]`, keeping Japanese kinship forms like `Nii-san`, `Nee-chan`, `Onii-san`, `Onee-chan`, etc. by default unless the user asks for `Kak`/`Bang`/`Dik`). **Strictly forbid `gue / lo / lu / gua / gw / elo / elu`**—never use Jakarta slang pronouns even for rough characters (use `aku / kau` or `aku / kamu` with rougher diction instead), **unless the user explicitly specifies otherwise**.
+- **Polite / seniors / workplace / strangers**: `saya / Anda` when formal or polite distance calls for it, or `saya / [nama]-san`, `Sensei`, `Senpai`, or role titles (keep Japanese forms by default unless the user asks to localize to `Pak`/`Bu`/`Kak`/`Mbak`/`Mas`).
 - **Period / fantasy / noble**: `aku / engkau`, `hamba / tuan`, or `beta / baginda` only when the worldbuilding explicitly warrants it.
-- Do **not** mechanically map `私 → saya`, `僕/俺 → aku`, `お前 → lo`. Japanese pronouns signal speaker persona, while Indonesian pronouns depend on *who is speaking to whom* in that moment.
+- Do **not** mechanically map `私 → saya`, `僕/俺 → aku`, `お前 → lo/kau`. Japanese pronouns signal speaker persona, while Indonesian pronouns depend on *who is speaking to whom* in that moment.
 
 ### 2. Subject, Object, Directionality & Modality
 - **Omitted subjects/objects**: resolve *who acts on whom* from context (`context_before`, speaker `name`, scene flow). Never replace an intentional mystery with invented names/gender.
@@ -27,8 +27,8 @@ Translate **communicative function**, not dictionary glosses:
 - `お邪魔します` / `いただきます` / `お疲れ様`: localize naturally by situation (*"Permisi"`, *"Selamat makan"`, *"Kerja bagus hari ini"* / *"Terima kasih kerja kerasnya"*).
 
 ### 4. Names, Honorifics & Onomatopoeia
-- **Hepburn & standalone forms**: keep surname, given name, and nickname distinct in `glossary.locked.json` (`Hayakawa Mugi`, `Hayakawa`, `Mugi`, `Mucchan`). Never guess ambiguous kanji readings; flag unresolved names in `CATATAN_CERITA.md` / `needs_review`.
-- **Honorifics**: follow project policy (keep `-san/-kun/-chan/-sama/-senpai/-sensei` OR localize to Indonesian kinship/titles `Kak/Pak/Bu/Guru`). Never mix both policies within the same relationship.
+- **Hepburn & standalone forms**: keep surname, given name, and nickname distinct in `glossary.locked.json` (`Hayakawa Mugi`, `Hayakawa`, `Mugi`, `Mucchan`). In the speaker `name` field, `trans_name` must always mirror the exact form used in the original `name` (e.g., if `name` is a given name, write the given name—never replace it with the surname/family name, and vice versa). Never guess ambiguous kanji readings; flag unresolved names in `CATATAN_CERITA.md` / `needs_review`.
+- **Honorifics & kinship address**: by default, keep/adapt forms of address to match the Japanese original (`Nii-san`, `Nee-chan`, `Onii-san`, `Onee-chan`, `Sensei`, `Senpai`, `-san`, `-kun`, `-chan`, `-sama`, etc.) rather than localizing them into `Bang/Kak/Bu/Pak`, **unless the user explicitly specifies otherwise**. Never mix both policies within the same relationship.
 - **Onomatopoeia & SFX (giongo/gitaigo & vocal fillers)**: localize strictly into vivid, genuine Indonesian verbs, adverbs, or native Indonesian vocal cues matching scene emotion/context. **Never** leave raw katakana or import English comic SFX / fillers (`uh/uhh/uhhh`, `uhm`, `erm`, `hng/hngh/ngh/ungh/mmph`, `sniff/snif/sniffle`, `sob`, `sigh`, `gasp`, `gulp`, `groan`, `grunt`, `hmph`, `tch`, `tsk`, `pfft`, `cough`, `pant`, `smirk`, `sweatdrop`, `eek`, `ugh`, `ergh`):
   - **Hesitation / thinking / clearing throat (`えっと`, `うーん`, `うー`, `uhhh`, `uhm`, `erm`)**: `emm...`, `hmm...`, `anu...` (ragu/berpikir), `ehm...` (berdeham), `eh...` / `lho...` (bingung).
   - **Straining / pain / muffled effort (`ぐっ`, `くっ`, `うぅ`, `んっ`, `んっしょ`, `hng`, `hngh`, `mmph`, `groan`, `grunt`)**: `akh!`, `aduh...`, `duh...` (kesakitan/terbentur); `hup!` (angkat beban/tenaga); `mmm...` / `hmm...` (mulut terbungkam/menahan suara); `mengerang tertahan` / `menggeram` (narasi).
@@ -43,6 +43,7 @@ Translate **communicative function**, not dictionary glosses:
 
 ### 5. Natural Indonesian Syntax & Anti-Translationese
 - **Spoken dialogue vs narration**: dialogue must breathe like real speech (contractions where appropriate, natural interruptions `—`, realistic hesitations); narration should flow smoothly without stiffening into bureaucratic prose.
+- **Plain, accessible wording**: write in clear, everyday Indonesian that general readers grasp immediately—avoid obscure, archaic, overly bookish, or stiff dictionary words when natural common phrasing fits the character and scene.
 - **Avoid mechanical calques**: do not spam `telah`, `sedang`, `adalah`, `merupakan`, `oleh karena itu`, `dengan demikian`, or triple `yang` relative chains (`yang ... yang ... yang ...`).
 - **Punctuation & CP932 note**: replace `。` → `.`, `、`, → `,`, `！？` → `!?`, fullwidth spaces `\u3000` → regular spaces or clean removal. Use `"..."` quotes unless the project explicitly enables `kagikakko` (`「...」`). When targeting classic CP932/Shift-JIS game patches, avoid diacritics (`é`, `ü`).
 

@@ -108,6 +108,8 @@ def soft_checks(src: str, tgt: str, source_lang, target_lang) -> list[str]:
             out.append("odd_quotes")
     if tc == "id":
         words = set(re.findall(r"[a-z]+", t.casefold()))
+        if words & ID_SLANG:
+            out.append("slang_pronoun")
         if words & ID_FORMAL and words & ID_SLANG:
             out.append("register_mix")
         if sc == "en" and len(words & ENGLISH_FUNCTION) >= 3:

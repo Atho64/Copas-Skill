@@ -84,6 +84,7 @@ class PipelineSystemTests(unittest.TestCase):
         self.assertIn("kanji_residue", langpair.soft_checks("旧校舎", "Gedung 旧", "Japanese", "Indonesian"))
         self.assertIn("jp_punct", langpair.soft_checks("おはよう。", "Pagi。", "Japanese", "Indonesian"))
         self.assertIn("register_mix", langpair.soft_checks("なんだ", "Saya tidak tahu lo mau apa.", "Japanese", "Indonesian"))
+        self.assertIn("slang_pronoun", langpair.soft_checks("なんだ", "Gue gak tahu lu mau apa.", "Japanese", "Indonesian"))
         self.assertIn("english_residue", langpair.soft_checks("You are here with that.", "You are here with that.", "English", "Indonesian"))
         self.assertIn("english_sfx_residue", langpair.soft_checks("うーん…", "Uhhh... tunggu.", "Japanese", "Indonesian"))
         self.assertIn("english_sfx_residue", langpair.soft_checks("くすん…", "*snif* Aku tidak kuat...", "Japanese", "Indonesian"))
@@ -253,6 +254,7 @@ class PipelineSystemTests(unittest.TestCase):
         self.assertIn("Mugi", bundle_txt)
         self.assertIn("Context Before", bundle_txt)
         self.assertIn("gedung sekolah lama", bundle_txt)
+        self.assertNotIn("Return a JSON array", bundle_txt)
 
         # Progress before write: pending -> running -> ready -> written
         self.assertEqual(progress.snapshot(str(self.project), str(par))["groups"][0]["state"], "pending")

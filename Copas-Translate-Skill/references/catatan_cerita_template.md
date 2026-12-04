@@ -17,8 +17,8 @@ Only record facts directly supported by source evidence (with `file` + `line_num
 ## 2. Pairwise Pronoun & Address Matrix (Essential for `ja-id` / `en-id`)
 | Speaker | Addressee | JP Source Form | Target Pronoun Pair | Honorific / Kinship | Notes / Scene Shifts |
 |---|---|---|---|---|---|
-| Mugi | Protagonist | `お前` / `呼び捨て` | `aku / kamu` (or `lo/gue`) | bare name | Childhood friends |
-| Spica | Teacher | `私` / `〜先生` | `saya / Pak` (or `Bu`) | `Pak /Sensei` | Formal classroom |
+| Mugi | Protagonist | `お前` / `呼び捨て` | `aku / kamu` (or `aku / kau`) | bare name | Childhood friends |
+| Spica | Teacher | `私` / `〜先生` | `saya / Sensei` | `Sensei` | Formal classroom (keep JP form unless user asks for `Pak`/`Bu`) |
 | Spica | Mugi | `私` / `〜くん` | `aku / kamu` | `Mugi-kun` (or `Mugi`) | Warm, slightly polite |
 
 ## 3. Places, Organizations, Items & Terms (Out-of-Glossary Discoveries)
@@ -36,7 +36,7 @@ Settle these once with the user and record confirmed choices in `state settle` /
 
 | Policy | Options | Decided | Evidence / Date |
 |---|---|---|---|
-| Honorifics (`-san/-kun/-chan/-sama/-senpai/-sensei`) | Keep verbatim / Localize (`Kak/Pak/Bu`) / Mixed | | |
+| Honorifics & kinship (`Nii-san`, `Onee-chan`, `Sensei`, `-san/-kun/-chan/-sama/-senpai`) | Keep JP forms (default) / Localize (`Kak/Bang/Pak/Bu`) / Mixed | | |
 | Dialogue quotation style | Standard `"..."` / Japanese `「...」` (`kagikakko`) | | |
 | Unknown proper nouns / Western names | Keep Hepburn/source / Transliterate | | |
 | Narrative tense (`ja-en`) | Past / Present | | |

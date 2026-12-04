@@ -176,7 +176,7 @@ Suppress reviewed false positives (e.g. intentional pronoun drops) with `verify 
 ### Slim Adversarial Review & External/Dual-Model Review
 To eliminate subtle mistranslations (`誰が誰に`, modality, flipped negation, dropped clauses) and translationese (`telah/adalah/yang` bloat, stiff dialogue) that single-pass polish misses:
 - Full protocol: [references/adversarial_review.md](references/adversarial_review.md)
-- Defect taxonomy (A–E + 14 symptoms): [references/review_taxonomy.md](references/review_taxonomy.md)
+- Defect taxonomy (A–E + 15 symptoms): [references/review_taxonomy.md](references/review_taxonomy.md)
 - Role prompt templates (Blind Reader, Reviewer, Challenger, Consistency Auditor): [references/review_prompts.md](references/review_prompts.md)
 - External / dual-model review (`cache dump`, `review import`, `review dual-merge`): [references/external_review.md](references/external_review.md)
 

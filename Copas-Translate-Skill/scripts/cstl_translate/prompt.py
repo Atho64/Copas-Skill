@@ -9,59 +9,48 @@ from . import langpair
 from .cstl_io import ensure_cstl, load_cstl
 
 LOCALIZATION_RULES = """Translate visual novel text from {{sourceLang}} to {{targetLang}}.
-- Preserve meaning, emotional intensity, viewpoint, and each speaker's register. Make dialogue sound spoken and narration read naturally.
-- Resolve omitted subjects and pronouns from surrounding context. Do not invent a speaker, relationship, or plot detail when the evidence is unclear.
-- Follow the locked glossary for names and terms, including standalone family/given names and nicknames. Use Hepburn for Japanese names unless an established spelling applies.
-- Follow project instructions for honorifics, pronouns, and quotation style. Localize onomatopoeia naturally; preserve intentional stutters and expressive sounds.
-- Preserve engine variables, placeholders, markup, inline <br>, stored \\n markers, and meaningful trailing spaces.
-- Keep every input line number, its order, and its dialogue/narration identity. Never merge, split, add, or drop lines.
-- Use preceding/following context, reference-language text, and story summaries only as evidence. Translate only the requested lines.
+- Preserve exact meaning, nuance, speaker register, and scene knowledge boundaries. Make dialogue sound spoken and narration flow naturally.
+- Use clear, everyday language easy for general readers to grasp; avoid obscure, archaic, or stiff dictionary words unless a character's voice demands it.
+- Infer omitted subjects/pronouns from context without inventing uncertain facts, speakers, or relationships.
+- Obey the locked glossary. Keep `trans_name` in the exact same form as source `name` (given name -> given name, surname -> surname; never swap). Use Hepburn for unlisted Japanese names.
+- Preserve all tags, placeholders, `<br>`, `\\n`, and trailing spaces verbatim.
+- Strictly 1:1 lines: keep exact `line_num`, order, and dialogue/narration status. Never merge, split, add, or drop lines. Context/reference fields are read-only.
 """
 
 JP_ID_RULES = """Japanese to Indonesian localization:
-- Choose pronouns and forms of address per speaker, addressee, relationship, and scene. Do not impose one global aku/kamu or saya/Anda pair. Omit a pronoun when Indonesian reads naturally without one; Japanese 私/僕/俺 alone does not settle the Indonesian register.
-- Track who acts on whom, omitted subjects, negation, conditions, uncertainty, and viewpoint. Preserve what the speaker knows at that point; do not resolve an intentional ambiguity with invented facts.
-- Distinguish spoken politeness from intimacy, sarcasm, or social distance. Use consistent character voice while allowing evidence-based changes between addressees or scenes.
-- Render idioms, sentence particles, aizuchi, and context-sensitive greetings by their function. Do not mechanically map every そう/なるほど to one phrase or every ね/よ to one particle.
-- Strictly localize all SFX, vocal fillers, sighs, sobs, and onomatopoeia into genuine Indonesian matching context — NEVER output English comic SFX or fillers (never use uh/uhhh, uhm, erm, hng/hngh/ngh/ungh/mmph, sniff/snif, sob, sigh, gasp, gulp, groan, hmph, tch, pfft, cough, pant, smirk). Examples by context: hesitation/thinking/clearing throat -> emm..., hmm..., anu..., ehm...; muffled/straining/pain (ぐっ/くっ/んっ/hngh) -> akh!, aduh..., duh..., hup!, mmm..., mengerang tertahan; crying/sobbing -> *hiks*, hiks..., terisak, sesenggukan; runny nose/sniffing (ずずっ) -> srot..., *menarik ingus*; sigh -> hah..., menghela napas; gasp -> hah?!, deg, tersentak; gulp -> glek; scoff/click tongue -> cih, heh, ck; cough -> uhuk, terbatuk; panting -> hah... hah..., terengah-engah; heartbeat -> deg-degan, dag-dig-dug.
-- Keep established name readings and standalone surnames/given names/nicknames distinct. Do not guess a kanji name reading. Honorifics and kinship address follow the project policy and actual relationship.
-- Write natural Indonesian syntax, without adding saya/Anda, telah, adalah, oleh karena itu, or modern slang to every line. Preserve deliberate repetition, hesitation, roughness, and narrative voice.
-- Translate everyday words normally; record unresolved proper nouns or genuinely ambiguous meanings separately with line IDs and evidence, never inside the game dialogue.
+- Pronouns & address: match speaker × addressee and scene (never force one global aku/kamu or saya/Anda; use saya/Anda when formal distance calls for it; drop pronouns when natural in Indonesian). Strictly forbid `gue/gua/gw/lo/lu/elo/elu`—use `aku/kamu` or `aku/kau` instead, unless the user explicitly specifies otherwise. Japanese 私/僕/俺 shows persona, not fixed Indonesian pronouns.
+- Honorifics & kinship: keep Japanese forms matching the source by default (Nii-san, Nee-chan, Onii-san, Onee-chan, Sensei, Senpai, -san, -kun, -chan, -sama) instead of Bang/Kak/Bu/Pak, unless instructed otherwise. Do not guess ambiguous kanji name readings.
+- Grammar & particles: track directionality (-てあげる/-てもらう/-てくれる), passives/causatives, negation, and modality. Translate aizuchi/particles (なるほど, そう, ね/よ) by function, not fixed glosses. Avoid spamming telah, adalah, oleh karena itu, or stacked "yang".
+- SFX & vocal cues: localize into natural Indonesian by context (emm/hmm/anu/ehm, akh/aduh/hup/mmm, *hiks*/sesenggukan, srot..., hah..., deg, glek, cih/ck, uhuk, deg-degan) — NEVER output English comic SFX (uh/uhhh, uhm, erm, hng/mmph, snif/sniff, sob, sigh, gasp, gulp, groan, hmph, tch, cough, pant, smirk).
 """
 
 JP_ID_REVIEW_RULES = """Japanese to Indonesian review:
-- Check meaning first: subject/object, negation, modality, missing clauses, relationships, perspective, and knowledge at this point in the scene.
-- Then read the Indonesian for idiom, collocation, pronoun/register drift, character voice, and unlocalized English SFX/fillers (replace uh/uhhh, snif/sniff, sob, sigh, gasp, gulp, hmph, tch, etc. with natural Indonesian like emm/ehm/hmm, hiks/sesenggukan, hah, glek, cih/ck according to context). Recheck each rewrite against Japanese; a wording preference alone is not an error.
-- Preserve confirmed decisions and accepted semantic fixes. Give each correction a short reason citing source text or line IDs; do not silently resolve an uncertainty or rewrite sound dialogue.
+- Verify meaning first: who-to-whom, negation, modality, dropped clauses, register, and scene knowledge boundaries.
+- Fix unnatural Indonesian: stiff calques (telah/adalah/yang bloat), pronoun/honorific drift, hard-to-read archaic words, and leftover English SFX (uh/uhhh, snif/sniff, sigh, gasp, gulp, hmph, tch -> emm/ehm/hmm, *hiks*/sesenggukan, hah, deg, glek, cih/ck). Do not rewrite valid lines over style preference.
+- Preserve glossary, confirmed decisions, and accepted fixes; cite brief source evidence for each edit.
 """
 
 EN_ID_RULES = """English to Indonesian localization:
-- Choose pronouns, kinship terms (kakak/adik/abang/mbak/pak/bu), and register per speaker-addressee relationship; never default everything to saya/Anda or aku/kamu.
-- Avoid English structural calques: do not spam tense auxiliaries (telah/sudah/sedang/akan), passive di-... oleh when active or bare-verb Indonesian flows better, nominalization chains, or excessive "yang" clauses.
-- Translate idioms, phrasal verbs, tag questions, and sarcasm by communicative intent rather than word-for-word glosses.
-- Strictly localize all English SFX, vocal fillers, and stage/sound cues into natural Indonesian matching context — NEVER keep uh/uhhh, uhm, erm, sniff/snif, sob, sigh, gasp, gulp, groan, hmph, tch, cough, pant, smirk (use emm/ehm/hmm/anu, *hiks*/terisak/sesenggukan, hah.../menghela napas, deg/tersentak, glek, uhuk, cih/ck, terengah-engah instead).
-- Keep glossary names/terms exact, preserve capitalization-based proper nouns per policy, and check gender/number/addressee from scene context.
-- Keep spoken VN dialogue natural and concise; distinguish internal monologue from narration.
+- Pronouns & address: match speaker × addressee from context (kakak/adik/abang/mbak/pak/bu; use saya/Anda when formal, aku/kamu or aku/kau when close — never one global default, and strictly forbid gue/gua/gw/lo/lu/elo/elu unless the user explicitly specifies otherwise).
+- Natural syntax: avoid tense spam (telah/sudah/sedang/akan), stiff di-... oleh passives, nominalization chains, and stacked "yang". Translate idioms and phrasal verbs by intent in clear, everyday Indonesian.
+- SFX & vocal cues: localize into Indonesian by context (emm/ehm/hmm/anu, *hiks*/sesenggukan, hah..., deg, glek, uhuk, cih/ck, terengah-engah) — NEVER leave English SFX (uh/uhhh, uhm, erm, snif/sniff, sob, sigh, gasp, gulp, groan, hmph, tch, cough, pant, smirk).
 """
 
 EN_ID_REVIEW_RULES = """English to Indonesian review:
-- Check meaning accuracy first: idioms/phrasal verbs, negation/rhetorical reversals, comparatives, pronoun/antecedent reference, dropped modifiers or clauses.
-- Then check natural Indonesian phrasing: remove translationese (passive/nominalization/telah-adalah bloat, unnatural yang-stacking, stiff spoken dialogue) and replace any leftover English SFX/vocal fillers (uh/uhhh, snif/sniff, sigh, gasp, gulp, hmph, tch, etc.) with natural Indonesian (emm/ehm/hmm, hiks/sesenggukan, hah, glek, cih/ck) without altering facts or character voice.
-- Preserve confirmed glossary terms, redlines, and accepted fixes. Cite English source evidence when reporting A/C issues.
+- Verify meaning first: idioms/phrasal verbs, negation, pronoun reference, and dropped modifiers/clauses.
+- Fix translationese (telah/adalah/passive bloat, yang-stacking, overly bookish words) and replace leftover English SFX (uh/uhhh, snif/sniff, sigh, gasp, gulp, hmph, tch -> emm/ehm/hmm, *hiks*/sesenggukan, hah, deg, glek, cih/ck) without altering valid voice.
+- Preserve glossary, redlines, and accepted fixes; cite source evidence for meaning/style fixes.
 """
 
 JP_EN_RULES = """Japanese to English localization:
-- Restore omitted Japanese subjects, objects, and implied referents cleanly from context without awkwardly repeating character names in adjacent clauses.
-- Match each character's voice and social register (casual, polite keigo, rough ore/washi, refined ojousama) using natural English diction and contractions rather than robotic literalism.
-- Follow the project policy for honorifics (-san/-kun/-chan/-sama/-senpai/-sensei) and Hepburn readings; keep standalone given/family names and nicknames distinct.
-- Maintain consistent narrative tense (typically past tense for VN narration unless the project brief specifies present).
-- Render aizuchi, sentence-final particles, idioms, and onomatopoeia naturally in English; avoid stiff calques ("As expected of...", "It can't be helped") when idiomatic English fits better.
+- Restore omitted subjects/objects cleanly from context without repeating names awkwardly.
+- Match each speaker's register with natural English diction and contractions; keep narrative tense consistent (past tense unless specified).
+- Follow project honorific policy (-san/-kun/-chan/-sama/-senpai/-sensei) and Hepburn spellings. Render aizuchi, particles, and onomatopoeia idiomatically (avoid stiff calques like "It can't be helped").
 """
 
 JP_EN_REVIEW_RULES = """Japanese to English review:
-- Check meaning first: omitted subjects/objects, te-ageru/morau/kureru directionality, passive/causative roles, negation, epistemic modality, and scene knowledge boundaries.
-- Then check English fluency and voice: remove stiff Japanese syntax calques, unnatural repetitions, tense slips, and mechanical particle/aizuchi translations.
-- Preserve locked glossary spellings, honorific policy, and confirmed fixes; cite Japanese source evidence for meaning/translationese issues.
+- Verify meaning first: omitted subjects/objects, te-ageru/morau/kureru directionality, negation, modality, and knowledge boundaries.
+- Fix stiff Japanese calques, awkward repetitions, and tense slips while preserving valid voice, glossary, and honorific policy.
 """
 
 
@@ -79,18 +68,15 @@ def is_jp_en(source_lang, target_lang) -> bool:
 
 FORMAT_RULES = {
     "batch": """Return a JSON array of objects with line_num, trans_message, and trans_name.
-For every non-empty source name, supply trans_name using the glossary. For narration, omit trans_name or set it to null. Names may contain commas, ampersands (& or ＆), or apostrophes; use the name field, not punctuation, to identify a speaker.
-If the input is a context envelope, translate only its lines array. Do not return context_before/context_after, metadata, or glossary entries as translations.
-Example schema: [{"line_num":12,"trans_name":"Spica","trans_message":"[translated dialogue]"},{"line_num":13,"trans_name":null,"trans_message":"[translated narration]"}]
+Set trans_name from glossary when source name is non-empty; set trans_name to null for narration. Keep group speakers (&, ＆, commas) as one name. Translate only `lines` (ignore context/metadata).
+Example: [{"line_num":12,"trans_name":"Spica","trans_message":"[translated dialogue]"},{"line_num":13,"trans_name":null,"trans_message":"[translated narration]"}]
 """,
-    "numbered": """Return exactly {{lineCount}} numbered lines inside one ```plaintext block.
+    "numbered": """Return exactly {{lineCount}} numbered lines in one ```plaintext block.
 Dialogue: 12. [D] Spica: "[translated dialogue]"
 Narration: 13. [N] [translated narration]
-Echo the exact [D]/[N] tag from the input. Never add a speaker to [N]. [File: ...] labels identify the script file; do not output them.
+Echo exact [D]/[N] tags; never add a speaker to [N]; omit [File: ...] labels.
 """,
-    "block": """Return exactly {{lineCount}} [line N] blocks inside one ```plaintext block.
-Preserve line headers, field order, and type: choice when present. Translate speaker and text only; never add a speaker to narration.
-Example schema:
+    "block": """Return exactly {{lineCount}} [line N] blocks in one ```plaintext block. Keep headers, field order, and type: choice; never add a speaker to narration.
 [line 12]
 speaker: Spica
 text: "[translated dialogue]"
@@ -98,19 +84,14 @@ text: "[translated dialogue]"
 [line 13]
 text: [translated narration]
 """,
-    "xml": """Return exactly {{lineCount}} <line> elements in a <lines> root inside one ```xml block.
-Preserve elements, num/type attributes, and structure. Translate speaker attributes and <text> content only. Escape XML special characters, including <br> as &lt;br&gt; in text.
-Example schema: <lines><line num="12" speaker="Spica"><text>"[translated dialogue]"</text></line><line num="13"><text>[translated narration]</text></line></lines>
+    "xml": """Return exactly {{lineCount}} <line> elements inside <lines> in one ```xml block. Translate speaker attributes and <text> only; escape XML characters (<br> as &lt;br&gt;).
+<lines><line num="12" speaker="Spica"><text>"[translated dialogue]"</text></line><line num="13"><text>[translated narration]</text></line></lines>
 """,
-    "jsonl": """Return exactly {{lineCount}} valid JSON objects, one per input line, inside one ```jsonl block.
-Keep num and all metadata fields unchanged; translate speaker and text values only. Escape inner quotes and backslashes as JSON requires.
-Example schema:
+    "jsonl": """Return exactly {{lineCount}} JSON objects (one per line) in one ```jsonl block. Keep num/metadata unchanged; translate speaker and text only.
 {"num":12,"speaker":"Spica","text":"[translated dialogue]"}
 {"num":13,"text":"[translated narration]"}
 """,
-    "jsonarray": """Return exactly {{lineCount}} valid JSON arrays, one per input line, inside one ```jsonl block.
-Use [number,"speaker","text"] for dialogue and [number,"text"] for narration, without spaces after commas. Do not wrap the rows in another array. Keep numbers unchanged and escape JSON strings correctly.
-Example schema:
+    "jsonarray": """Return exactly {{lineCount}} JSON arrays (one per line, no outer array, no spaces after commas) in one ```jsonl block: [number,"speaker","text"] or [number,"text"].
 [12,"Spica","[translated dialogue]"]
 [13,"[translated narration]"]
 """,
@@ -118,11 +99,10 @@ Example schema:
 
 PROMPT_HEADERS = {fmt: LOCALIZATION_RULES + "\n" + rules for fmt, rules in FORMAT_RULES.items()}
 
-NUMBERED_UNTAGGED_RULES = """Return exactly {{lineCount}} numbered lines inside one ```plaintext block.
+NUMBERED_UNTAGGED_RULES = """Return exactly {{lineCount}} numbered lines in one ```plaintext block.
 Dialogue: 12. Spica: "[translated dialogue]"
 Narration: 13. [translated narration]
-Use Name: dialogue only for lines with a speaker. Keep narration without a speaker prefix, even when its text contains a colon. Preserve group speaker names containing commas or ampersands as one name.
-Do not add dialogue/narration type tags. [File: ...] labels identify the script file; do not output them.
+Add Name: only when source has a speaker (keep group names with commas/& intact); do not add dialogue/narration type tags; omit [File: ...] labels.
 """
 
 
@@ -184,9 +164,9 @@ FALLBACK_PROMPTS = {
 
 OUTPUT_CONTRACTS = {
     "translate": FORMAT_RULES["batch"],
-    "glossary": "Return only typed glossary entries, one per line: [type] source = target {description}. Supported types: character, place, organization, item, ability, title, concept, term. Omit terms already in glossary_text. Return empty text if there are no new entries.",
-    "ai-check": "Return a JSON array containing only corrections: {line_num, polished_text, polished_name?, reason?, confidence?}. Use the original line IDs. polished_text is the complete corrected message without a speaker prefix; polished_name is the corrected speaker when needed. Return [] if no correction is required.",
-    "agent": FORMAT_RULES["batch"] + "\nThe app's internal action/commit/tool protocol is not used by this helper. Use only tools available in your current environment, and return the translation array for serial write-back.",
+    "glossary": "Return one typed entry per line: [type] source = target {note} (types: character, place, organization, item, ability, title, concept, term). Omit entries already in glossary_text; return empty text if none.",
+    "ai-check": "Return a JSON array of corrections only: {line_num, polished_text, polished_name?, reason?, confidence?}. Omit speaker prefix from polished_text; return [] if no fixes are needed.",
+    "agent": FORMAT_RULES["batch"] + "Ignore the app's internal tool protocol; return only the JSON array.",
 }
 
 
@@ -207,7 +187,7 @@ def render_variables(text: str, data: dict, line_count=None) -> str:
     return text
 
 
-def project_prompt_info(data: dict, task: str = "translate", line_count=None) -> dict:
+def project_prompt_info(data: dict, task: str = "translate", line_count=None, include_contract: bool = True) -> dict:
     field = TASK_FIELDS[task]
     prompts = saved_prompts(data)
     saved = prompts[field]
@@ -219,12 +199,15 @@ def project_prompt_info(data: dict, task: str = "translate", line_count=None) ->
         if extra:
             selected += "\n" + extra
     instruction = render_variables(selected, data, line_count)
-    if task in OUTPUT_CONTRACTS:
-        instruction += "\n\nHelper input/output contract:\n" + OUTPUT_CONTRACTS[task]
-        instruction += "\nIn the supplied packet, lines.message is the original text, lines.trans_message is the existing translation, and name/trans_name are separate speaker fields. Apply the saved prompt's task and style rules using this helper contract for input fields and output serialization. Context and other saved prompts do not add output rows."
-        instruction += "\nWhen present, project_brief supplements the saved task prompt with project facts, character/addressee voice, and confirmed decisions. Explicit user directions take priority; otherwise retain the saved prompt and glossary when a supplement conflicts. Use cited file/line/route scopes and keep uncertainties unresolved."
-        if task in ("translate", "agent", "ai-check") and langpair.lang_code(tl or "Indonesian") == "id":
-            instruction += "\nLocalize all SFX, vocal fillers, sighs, and sobs into natural Indonesian matching context (e.g. emm/ehm/hmm/anu, akh/aduh/hup/mmm, *hiks*/sesenggukan, srot..., hah..., deg/tersentak, glek, uhuk, cih/ck); never leave English comic SFX/fillers (uh/uhhh, uhm, erm, hng/hngh/mmph, snif/sniff, sob, sigh, gasp, gulp, groan, hmph, tch, cough, pant, smirk) in Indonesian text."
+    if include_contract and task in OUTPUT_CONTRACTS:
+        instruction += "\n\nOutput contract:\n" + OUTPUT_CONTRACTS[task]
+        instruction += "\nPacket fields: `lines.message` = source, `lines.trans_message` = current translation, `name`/`trans_name` = speaker; `context_*` is read-only. `project_brief` supplements facts/voice (explicit user directions > saved prompt & glossary > brief)."
+    if saved.strip() and task in ("translate", "agent", "ai-check"):
+        instruction += "\nKeep `trans_name` in the exact same form as source `name` (given name -> given name, surname -> surname; never swap)."
+        if langpair.lang_code(tl or "Indonesian") == "id":
+            if langpair.lang_code(sl or "Japanese") == "ja":
+                instruction += " Unless the saved prompt or user specifies otherwise, keep Japanese honorifics/kinship forms matching the source (Nii-san, Nee-chan, Onii-san, Onee-chan, Sensei, Senpai, -san/-kun/-chan/-sama) rather than Bang/Kak/Bu/Pak."
+            instruction += " Use clear, everyday Indonesian easy for general readers to grasp (using saya/Anda when formal distance calls for it; strictly forbid gue/gua/gw/lo/lu/elo/elu unless the user specifies otherwise), and localize all SFX/fillers into natural Indonesian (emm/ehm/hmm, akh/aduh, *hiks*, srot..., hah..., deg, glek, uhuk, cih/ck) — never leave English SFX (uh/uhhh, snif/sniff, sigh, gasp, gulp, hmph, tch)."
     return {
         "task": task,
         "prompt_field": field,

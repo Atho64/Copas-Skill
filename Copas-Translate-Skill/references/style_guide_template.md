@@ -8,9 +8,9 @@ Copy this to `<WORK>/STYLE_GUIDE.md` and lock in project specifics (derived from
 
 ## 1. Target Language, Voice & Pronoun Matrix
 - **Pair profile**: `references/language_pairs.md#{{pairKey}}` (primary default `ja-id`; also `en-id`, `ja-en`).
-- **Narration**: smooth, natural literary prose; avoid translationese (`telah`, `adalah`, passive `di-... oleh`, excessive `yang` chains for Indonesian; stiff calques / tense flips for English).
+- **Narration**: smooth, clear, everyday prose easy for general readers to understand (avoid obscure/archaic/stiff dictionary words unless character voice demands it, and avoid translationese like `telah`, `adalah`, passive `di-... oleh`, or stacked `yang`).
 - **Dialogue**: natural spoken rhythm matching each character's personality, age, and social distance.
-- **Pronoun policy**: follow the pairwise matrix in `CATATAN_CERITA.md` §2 (never collapse all speakers into one `aku/kamu` or `saya/Anda`; omit pronouns when Indonesian reads naturally without them).
+- **Pronoun policy**: follow the pairwise matrix in `CATATAN_CERITA.md` §2 (never collapse all speakers into one global `aku/kamu` or `saya/Anda`; use `saya/Anda` when formal distance calls for it, and omit pronouns when Indonesian reads naturally without them).
 
 ## 2. Quotation, Punctuation & Typography
 - **Dialogue quotes**: choose ONE and keep across all files — standard `"..."` (nested `'...'`) **OR** Japanese `「...」` (`『...』`) if `kagikakko` is enabled. Never double-wrap dialogue that already has a speaker tag.
@@ -21,9 +21,9 @@ Copy this to `<WORK>/STYLE_GUIDE.md` and lock in project specifics (derived from
 
 ## 3. Character Names, Speakers & Honorifics
 - `glossary.locked.json` (`characters[].render`) is the sole authority.
-- Keep standalone surname, given name, and nickname entries distinct (do not expand a short form like `Mugi` into `Hayakawa Mugi` when the source uses the given name alone).
+- Keep standalone surname, given name, and nickname entries distinct, and always keep `trans_name` in the exact same form as source `name` (given name stays given name, surname stays surname—never swap or expand `Mugi` into `Hayakawa Mugi`).
 - Supply `trans_name` for every line with non-empty source `name`; leave `trans_name: null` for narration. Preserve grouped names (`Nino & Menoa`, `??? & ???`) as one speaker field.
-- **Honorific policy**: state clearly whether `-san/-kun/-chan/-sama/-senpai/-sensei` are kept verbatim or localized (`Kak/Mas/Mbak/Pak/Bu/Guru`).
+- **Honorific & kinship policy**: by default for Japanese sources, keep Japanese forms (`Nii-san`, `Nee-chan`, `Onii-san`, `Onee-chan`, `Sensei`, `Senpai`, `-san`, `-kun`, `-chan`, `-sama`) unless the user explicitly asks to localize (`Kak/Bang/Mas/Mbak/Pak/Bu`).
 
 ## 4. Terms & Out-of-Glossary Proper Nouns
 - `glossary.locked.json` (`terms[].dst`) is authoritative; `keep_source: true` stays verbatim.

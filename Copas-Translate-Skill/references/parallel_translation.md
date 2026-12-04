@@ -72,11 +72,8 @@ Each `work/par/bundle_<N>.md` packs into **one file**:
 ### 6. Dispatch Workers (Rolling Waves of ~4–6 Agents)
 Send identical system instructions first (maximizes prompt caching) and have each worker **read `bundle_<N>.md` once and write `trans_<N>.jsonl` (+ `newterms_<N>.txt`) once**:
 
-> You are a literary VN translator for group `{N}` ({COUNT} lines).
-> Read `<WORK>/par/bundle_{N}.md` once, along with `$CT_SKILL/references/language_pairs.md#<PAIR>`.
-> Follow the `## Delivery (write once)` section in `bundle_{N}.md`: write ALL {COUNT} JSONL lines to `<WORK>/par/trans_{N}.jsonl` and out-of-glossary proper nouns/terms to `<WORK>/par/newterms_{N}.txt`.
-> Hard rules: 1:1 `line_num`, exact order, non-empty `trans_name` iff source `name` is non-empty, keep tags/placeholders/`\n`/trailing spaces verbatim, follow `STYLE_GUIDE.md` and the filtered glossary, never touch `project.copas` or run `batch write`.
-> Return only: translated line count, newterms count, and up to 5 uncertain lines (`line_num` + note).
+> Translate group `{N}` ({COUNT} lines): read `<WORK>/par/bundle_{N}.md` once (plus `$CT_SKILL/references/language_pairs.md#<PAIR>` if needed), then write ALL {COUNT} JSONL rows to `<WORK>/par/trans_{N}.jsonl` and unlisted proper nouns/terms to `<WORK>/par/newterms_{N}.txt`.
+> Keep 1:1 `line_num`/order, `trans_name` matching source `name` form (or `null`), and all tags/placeholders/`\n`/trailing spaces verbatim; never touch `project.copas`. Reply only: translated count, newterms count, up to 5 uncertain lines.
 
 ### 7. Validate Each Group & Merge New Terms
 ```bash

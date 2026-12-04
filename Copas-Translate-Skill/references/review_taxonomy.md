@@ -39,7 +39,7 @@ Broken, ungrammatical, or non-idiomatic target text even without looking at the 
 
 ## Class C — Translationese / AI Slop (Severity 2 or 1; Reviewer reports Sev ≥ 2)
 
-Target text is grammatically valid, but reads stiffly like translated source syntax. Check all 14 symptoms:
+Target text is grammatically valid, but reads stiffly like translated source syntax. Check all 15 symptoms:
 
 | # | Symptom | Example (`ja-id` / `en-id` / `ja-en`) → Fix |
 |---|---|---|
@@ -56,7 +56,8 @@ Target text is grammatically valid, but reads stiffly like translated source syn
 | 11 | **Register / scene mismatch** | Stiff formal Indonesian in a panicked shout or casual banter (`Mohon Anda berhenti!` → `Berhenti!`) |
 | 12 | **Stiff JP→EN calques** | `"As expected of Senpai!"`, `"It can't be helped"`, `"What do you mean by that?"` → natural English phrasing |
 | 13 | **Wordy battle / UI / command lines** | `"Open a communication channel to headquarters!"` → `"Patch me through to HQ!"` / `"Hubungi markas!"` |
-| 14 | **Sentence-level surgery needed** | When multiple calques tangle in one sentence, rewrite the whole sentence (`offending` = full sentence) rather than patching one word |
+| 14 | **Obscure / archaic / overly bookish diction** | Using rare dictionary/literary words (`menginsafi`, `nirwana keheningan`, `bersabda`) in ordinary dialogue/narration instead of clear everyday words general readers understand easily |
+| 15 | **Sentence-level surgery needed** | When multiple calques tangle in one sentence, rewrite the whole sentence (`offending` = full sentence) rather than patching one word |
 
 **Do NOT report as Class C**: pure synonym preference (`berkata`/`ujar`), deliberately terse/stuttered dialogue matching the source rhythm, or rules locked in `POLISH_REDLINES.md` / `decisions.json`.
 
@@ -66,7 +67,7 @@ Target text is grammatically valid, but reads stiffly like translated source syn
 
 Handled primarily by the **Consistency Auditor** from `inventory.json`:
 - Same term translated multiple ways (`旧校舎` → `gedung lama` / `bangunan tua`).
-- Same character `name` mapped to different `trans_name` variants (`speaker_drift`).
+- Same character `name` mapped to different `trans_name` variants (`speaker_drift`) or swapped between given name and surname relative to source `name`.
 - Repeated verbatim catchphrases or system lines (`callbacks`) translated inconsistently.
 - **Legitimate variation (do NOT report)**: context-dependent shifts recorded in `CATATAN_CERITA.md` / `redline` (e.g., Mugi speaking differently to a teacher vs his childhood friend).
 
