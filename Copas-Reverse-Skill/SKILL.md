@@ -3,9 +3,9 @@ name: copas-reverse-skill
 description: Reverse engineer visual novel / galgame folders, extract scenario text, translate to Indonesian, and verify a game patch. Use CopasTool's native Artemis PFS/AST or Kirikiri XP3/PSB path when applicable, or engine-specific extraction and injection tools.
 ---
 
-# Copas-Reverse-Skill — Indonesian Galgame Reverse Engineering
+# Copas-Reverse-Skill: Indonesian Galgame Reverse Engineering
 
-Make Indonesian patches for visual novels. The agent drives the whole flow; this skill is a **knowledge base + helper scripts**, not a one-click universal patcher. Every game is a small reverse engineering project.
+Build Indonesian patches for visual novels. The agent drives the flow using these guides and helper scripts; every game is a small reverse engineering task.
 
 ```
 identify engine → extract text → round-trip test → sample injection test
@@ -110,8 +110,8 @@ CT="PYTHONPATH=$CT_SKILL/scripts python"
 
 # 1. id_input/*.json are valid VNTP — parse the whole folder into a project
 $CT -m cstl_translate.parse --input "$WORK/id_input" --out "$WORK/project.copas" --name "My VN"
-# 2. seed saved glossary, follow the glossary task prompt, review/merge/inject per that skill
-# 3. batch loop: the agent translates; batch read / batch write until done
+# 2. Phase 0: 100% story exploration (`explore scan/split/validate/merge --propose`), present unfiltered story + conventions + voice preview, unlock via `state approve`
+# 3. batch/parallel loop (`scene_briefs.json` auto-injected into bundles; use `batch write --calibration` if injecting <=30 Phase 3 test lines before full ACC)
 # 4. export back into the inject folder
 $CT -m cstl_translate.export --cstl "$WORK/project.copas" --output "$WORK/id_output" --format json
 ```

@@ -8,7 +8,7 @@ import os
 import re
 import time
 
-from . import batch, cstl_io
+from . import batch, cstl_io, state
 
 STALL_SEC = 180
 _ICON = {"running": "▶", "stalled": "⏸", "ready": "✓", "needs_fix": "✗", "pending": "·", "written": "■"}
@@ -178,6 +178,7 @@ def snapshot(cstl_path: str, par_dir: str | None = None, stall_sec: int = STALL_
         "work": work,
         "stage": stage,
         "stall_sec": stall_sec,
+        "conventions": state.conventions(state.load(cstl_path)),
         "total": counts,
         "groups": groups,
         "events": events,
@@ -237,6 +238,11 @@ def render_plain(snap: dict, rate: float | None = None) -> str:
         f"({time.strftime('%H:%M:%S', time.localtime(snap['ts']))})",
         f"Translate: {t['done']}/{t['workable']} ({t['done_pct']}%) | Pending: {t['untranslated']} | Hidden: {t['hidden']}",
     ]
+    cv = snap.get("conventions") or {}
+    if cv.get("status"):
+        exp_tag = ", 100% explored" if cv.get("explored_100pct") else ""
+        by_tag = f", by {cv['approved_by']}" if cv.get("approved_by") else ""
+        lines.append(f"Conventions: {cv['status']} [Mode {cv.get('mode', 'A')}{by_tag}{exp_tag}]")
     if snap.get("stage") == "polish" or t.get("polished"):
         lines.append(f"Polish:    {t['polished']}/{t['workable']} ({t['polished_pct']}%)")
     lines.append("")

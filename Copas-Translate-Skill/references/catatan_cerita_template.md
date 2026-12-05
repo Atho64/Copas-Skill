@@ -1,38 +1,48 @@
-# CATATAN_CERITA Template (Pre-Translation / Pre-Review Fact Sheet)
+# CATATAN_CERITA / STORY_NOTES Template (100% Full-Script Fact & Convention Sheet)
 
-Before launching parallel batches (or full adversarial review), have 1–2 fast agents scan representative files (or run `precedents` if part of the project is already translated) to lock down **facts** in `<WORK>/CATATAN_CERITA.md`. Wrong facts cause systematic cross-file mistranslations (wrong gender, wrong kinship term, shifting rank/honorifics, wrong pronoun register).
+Generated via `cstl_translate.explore merge` (and refined by the coordinator) **before** mass translation or adversarial review. Stores the **complete, unfiltered truth of the entire script** (including plot twists, endings, true identities of `???` speakers, mid-route address shifts, and callbacks) so parallel translation and review subagents never lose context or misread omitted subjects.
 
-Only record facts directly supported by source evidence (with `file` + `line_num`). Put guesses under **Needs Confirmation**.
+Only record facts backed by source evidence (`file` + `#line_num`). Put genuine preference choices under **Open Ambiguities**.
 
 ---
 
-# Catatan Cerita — {{projectName}} ({{source_lang}} -> {{target_lang}})
+# CATATAN CERITA / STORY NOTES — {{projectName}} ({{source_lang}} -> {{target_lang}})
 
-## 1. Characters
-| Source Name | Reading / Render | Gender | Role / Rank | Speech Quirks | Evidence (file #line_num) |
-|---|---|---|---|---|---|
-| 速川麦 | Hayakawa Mugi | M | Student, protagonist's friend | Casual, blunt | `scene01.json #12` |
-| スピカ | Spica | F | Transfer student | Polite, slightly formal | `scene01.json #45` |
+- **Exploration Coverage**: 100% workable lines (`explore validate` passed)
+- **Convention Status**: `pending` -> `approved` (via `state approve`)
 
-## 2. Pairwise Pronoun & Address Matrix (Essential for `ja-id` / `en-id`)
-| Speaker | Addressee | JP Source Form | Target Pronoun Pair | Honorific / Kinship | Notes / Scene Shifts |
-|---|---|---|---|---|---|
-| Mugi | Protagonist | `お前` / `呼び捨て` | `aku / kamu` (or `aku / kau`) | bare name | Childhood friends |
-| Spica | Teacher | `私` / `〜先生` | `saya / Sensei` | `Sensei` | Formal classroom (keep JP form unless user asks for `Pak`/`Bu`) |
-| Spica | Mugi | `私` / `〜くん` | `aku / kamu` | `Mugi-kun` (or `Mugi`) | Warm, slightly polite |
-
-## 3. Places, Organizations, Items & Terms (Out-of-Glossary Discoveries)
-| Source | Category | Proposed Render / Keep Source | Context / Evidence |
+## 1. Full Story & Scene Arc (Start to Finish — Unfiltered)
+| Group | File / Range | POV / Tone | Unfiltered Plot, Twists & Scene Summary |
 |---|---|---|---|
-| `旧校舎` | place | `gedung sekolah lama` | `scene02.json #104` |
+| G1 | `scene01.json` (#1–#240) | Protagonist / light | Opening morning walk, transfer student Spica arrives, foreshadowing of the locked old schoolhouse |
+| G8 | `route_spica_end.json` (#7100–#7600) | Protagonist / emotional | Finale reveal: `???` voice in prologue was Spica five years ago; childhood promise fulfilled |
 
-## 4. Scene / Route Overview
-| File | Line Range | POV / Protagonist | One-line Summary |
+## 2. Characters, Voices & True Identities
+| Source Name | Target Render | Gender | Role & True Identity | Voice, Quirks & Source Pronouns |
+|---|---|---|---|---|
+| 速川麦 | **Hayakawa Mugi** | M | Protagonist's best friend | Casual, blunt, teasing (`俺 / お前`, `〜だな`) |
+| スピカ | **Spica** | F | Transfer heroine | Polite in class, warm privately (`私 / 〜くん`) |
+| ？？？ | **???** *(voice: Spica)* | F | **TRUE IDENTITY**: Young Spica in flashback (`#1–#35`, revealed `#7120`) | Soft, hesitant (`わたし`); translate with feminine/gentle register matching Spica |
+
+## 3. Dynamic Pairwise Pronoun & Address Matrix (Including Mid-Story Shifts)
+| Speaker -> Addressee | Source Form | Target Pronouns | Honorific / Address | Range & Shift Notes |
+|---|---|---|---|---|
+| Mugi -> Protagonist | `お前` / `呼び捨て` | **aku / kamu** (or `aku / kau`) | bare name | `#1–end` (childhood friends) |
+| Spica -> Teacher | `私` / `〜先生` | **saya / Sensei** | `Sensei` | `#1–end` (formal classroom) |
+| Mugi -> Spica | `あんた / スピカさん` -> `お前 / スピカ` | **aku / kamu** | `Spica-san` -> `Spica` | `#45–#4214` polite distance — **SHIFT at `#4215`**: drops `-san` after confession |
+
+## 4. Discovered Worldbuilding, Places, Organizations & Terms
+| Source | Proposed Target | Category | Notes / Evidence |
 |---|---|---|---|
-| `scene01.json` | 1–240 | Protagonist | Opening morning walk and transfer intro |
+| `旧校舎` | `gedung sekolah lama` | place | Key recurring location (`#104`, `#3040`) |
 
-## 5. Project-Wide Policy Decisions (Settle Before Parallel Translation or Review)
-Settle these once with the user and record confirmed choices in `state settle` / `STYLE_GUIDE.md` / `review/config.json`:
+## 5. Cross-Chapter Callbacks, Motifs & Foreshadowing
+| Line(s) | Quote | Consistency Note |
+|---|---|---|
+| `#118`, `#7410` | `「ずっとここで待ってるから」` | Childhood promise echoed verbatim in finale; keep identical Indonesian phrasing |
+
+## 6. Project-Wide Policy Decisions (Require User Sign-Off Before Translation)
+Settle with the user before translation and lock via `state approve --policy KEY=VAL` + `STYLE_GUIDE.md`:
 
 | Policy | Options | Decided | Evidence / Date |
 |---|---|---|---|
@@ -40,10 +50,8 @@ Settle these once with the user and record confirmed choices in `state settle` /
 | Dialogue quotation style | Standard `"..."` / Japanese `「...」` (`kagikakko`) | | |
 | Unknown proper nouns / Western names | Keep Hepburn/source / Transliterate | | |
 | Narrative tense (`ja-en`) | Past / Present | | |
-| Pronoun default for neutral peers (`ja-id` / `en-id`) | `aku/kamu` / `aku/kau` / drop when natural | | |
-| Collective / non-human pronouns | `mereka` / `ia` / `itu` | | |
-| Onomatopoeia / SFX style | Natural prose verb / Italicized SFX / Both | | |
+| Peer pronoun baseline (`ja-id` / `en-id`) | `aku/kamu` / `aku/kau` / drop when natural | | |
+| SFX & vocal fillers (`ja-id` / `en-id`) | Native Indonesian (`emm/hiks/deg/cih`) / Italicized SFX | | |
 
-## 6. Ambiguities Requiring User / Coordinator Ruling
-- `<Example: Character X gender/relationship unstated in scene01; see #88>`
-- `<Example: Kanji name reading unconfirmed (神楽坂); see #15>`
+## 7. Open Ambiguities & Questions for User Ruling
+- `<Example: Prefer 'aku/kamu' or 'aku/kau' for Mugi <-> Protagonist casual banter?>`

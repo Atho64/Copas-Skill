@@ -29,7 +29,7 @@ import json
 import os
 import re
 
-from . import audit, cstl_io, glossary as glossary_mod, langpair, state
+from . import audit, cstl_io, explore as explore_mod, glossary as glossary_mod, langpair, state
 from .helpers import has_cjk, latin_boundary_search, normalize_apostrophes
 
 LATIN = re.compile(r"[A-Za-z][A-Za-z’'\-]*")
@@ -63,7 +63,6 @@ EX_STOP = _STOP | {
 }
 
 
-# ---------------------------------------------------------------------- IO ----
 def _line_num(row: dict) -> int:
     if "line_num" in row:
         return int(row["line_num"])
@@ -155,7 +154,6 @@ class Paths:
         }
 
 
-# ------------------------------------------------------------------- Rules ----
 class Rules:
     def __init__(
         self,
@@ -202,6 +200,7 @@ class Rules:
         self.term_only = [tuple(x) for x in cfg.get("term_only", [])]
         self.norm = [(re.compile(p), r) for p, r in cfg.get("norm", [])]
         self.leak_files = list(cfg.get("leak_files", DEFAULT_LEAK_FILES))
+        self.human_gate = bool(cfg.get("human_gate"))
 
     def settled_removed(self, off: str, prop: str) -> set[str]:
         was, kept = set(self.settled_all.findall(off)), set(self.settled_all.findall(prop))
@@ -278,17 +277,13 @@ def load_rules(paths: Paths, locked: str | None = None) -> Rules:
     return r
 
 
-# ------------------------------------------------------------------- Gate ----
 def _protected_in_span(text: str, seg: dict, rules: Rules) -> collections.Counter:
     """Count protected proper-noun occurrences in `text` (safe for Latin prose targets)."""
     norm_text = normalize_apostrophes(text)
     if rules.tc not in langpair.LATIN_TARGETS:
         return collections.Counter(LATIN.findall(norm_text))
 
-    # For Latin targets (Indonesian / English), only protect:
-    # 1. Glossary character names/aliases/keep_source/capitalized terms
-    # 2. Speaker names
-    # 3. Latin tokens that appear verbatim in BOTH the line's source message and its current translation
+    # For Latin targets, protect only glossary names/speakers and Latin tokens shared by source and translation.
     src_lat = set(LATIN.findall(normalize_apostrophes(seg.get("message") or "")))
     old_lat = set(LATIN.findall(normalize_apostrophes(seg.get("trans_message") or "")))
     line_prot = {t for t in (src_lat & old_lat) if len(t) >= 2}
@@ -612,7 +607,13 @@ def _apply_verdicts(findings: dict, verdicts: dict, segs: dict, rules: Rules):
     return per_seg, rej
 
 
-def final(paths: Paths, rules: Rules, groups: list[str]) -> list[dict]:
+def final(paths: Paths, rules: Rules, groups: list[str], *, human_gate: bool = False) -> list[dict]:
+    dec = state.load(paths.project)
+    proj_data = cstl_io.ensure_cstl(cstl_io.load_cstl(paths.project))
+    hlocked = state.human_locked(dec, proj_data)
+    conv_pol = (state.conventions(dec).get("policies") or {})
+    gate_all = bool(human_gate or rules.human_gate or conv_pol.get("review_gate") == "human")
+
     out = []
     for g in groups:
         fp, vp = paths.f(f"findings_{g}.pre.jsonl"), paths.f(f"verdicts_{g}.jsonl")
@@ -635,7 +636,11 @@ def final(paths: Paths, rules: Rules, groups: list[str]) -> list[dict]:
         for idx, fs in per_seg.items():
             seg = segs[idx]
             text = seg["trans_message"]
-            auto = [f for f in fs if f["category"] in ("A", "B") and not f.get("_human")]
+            is_hl = idx in hlocked
+            if is_hl:
+                for f in fs:
+                    f["_human_locked"] = True
+            auto = [] if (gate_all or is_hl) else [f for f in fs if f["category"] in ("A", "B") and not f.get("_human")]
             manual = [f for f in fs if f not in auto]
             kept = []
             for f in auto:
@@ -698,6 +703,15 @@ def rules_slice(paths: Paths, groups: list[str], locked: str | None, examples: l
     cjk_words = [set(JP_TERM.findall(b)) for b in bullets]
     full = sum(len(b) for b in bullets)
 
+    sb_data = None
+    sb_path = explore_mod.find_scene_briefs_path(paths.project)
+    if sb_path:
+        try:
+            with open(sb_path, encoding="utf-8-sig") as f:
+                sb_data = json.load(f)
+        except (OSError, json.JSONDecodeError):
+            sb_data = None
+
     out = []
     for g in groups:
         segs = paths.group_src(g)
@@ -721,6 +735,10 @@ def rules_slice(paths: Paths, groups: list[str], locked: str | None, examples: l
             "rulings": hit,
             "decisions": state.card(paths.project, nums[0], nums[-1]) if nums else "",
         }
+        if sb_data and nums:
+            sb_txt = explore_mod.slice_scene_brief(sb_data, nums[0], nums[-1])
+            if sb_txt:
+                obj["scene_brief"] = sb_txt
         op = paths.f(f"rules_{g}.json")
         write_json(op, obj)
         size = sum(len(b) for b in general + hit)
@@ -781,14 +799,16 @@ def _esc(s) -> str:
 def _write_review_md(path: str, rows: list[dict], title: str) -> None:
     os.makedirs(os.path.dirname(os.path.abspath(path)) or ".", exist_ok=True)
     with open(path, "w", encoding="utf-8") as f:
-        f.write(f"# {title} ({len(rows)} items, sorted by severity)\n\n")
-        f.write("Pick IDs with `review pick ... --ids ...` or `--min-sev 2 --exclude ...`, then `batch apply --source user`.\n\n")
-        f.write("| id | line | cat/sev | current | proposed | reviewer | challenger |\n|---|---|---|---|---|---|---|\n")
+        f.write(f"# {title} ({len(rows)} items, sorted by category & severity)\n\n")
+        f.write("Pick IDs with `review pick ... --ids ...`, `--cats A B`, or `--min-sev 2 --exclude ...`, then `batch apply --source user`.\n\n")
+        f.write("| id | line | cat/sev | current | proposed | evidence / reviewer | challenger |\n|---|---|---|---|---|---|---|\n")
         for r in rows:
+            hl_tag = "[HUMAN-LOCKED] " if r.get("_human_locked") else ""
+            ev = f"[{_esc(r['source_evidence'])[:35]}] " if r.get("source_evidence") else ""
             f.write(
                 f"| {r['id']} | {r['line_num']} | {r['category']}/{r.get('severity', '')} | "
-                f"{_esc(r['offending'])} | {_esc(r['proposed'])} | {_esc(r.get('reason', ''))[:80]} | "
-                f"{_esc(r.get('_verdict_reason', ''))[:80]} |\n"
+                f"{_esc(r['offending'])} | {_esc(r['proposed'])} | {hl_tag}{ev}{_esc(r.get('reason', ''))[:75]} | "
+                f"{_esc(r.get('_verdict_reason', ''))[:75]} |\n"
             )
 
 
@@ -821,7 +841,14 @@ def leftover(paths: Paths, groups: list[str]) -> list[dict]:
             if m:
                 f["severity"] = int(m.group(2))
             rows.append(f)
-    rows.sort(key=lambda r: (-int(r.get("severity") or 0), int(r["line_num"])))
+    dec = state.load(paths.project)
+    proj_data = cstl_io.ensure_cstl(cstl_io.load_cstl(paths.project))
+    hlocked = state.human_locked(dec, proj_data)
+    cat_rank = {"A": 0, "B": 1, "C": 2, "D": 3}
+    for r in rows:
+        if int(r["line_num"]) in hlocked:
+            r["_human_locked"] = True
+    rows.sort(key=lambda r: (cat_rank.get(r.get("category", "D"), 9), -int(r.get("severity") or 0), int(r["line_num"])))
     return rows
 
 
@@ -834,10 +861,24 @@ def merge(paths: Paths, groups: list[str], out: str | None = None) -> int:
     return len(rows)
 
 
-def pick(paths: Paths, rules: Rules, ids: list[str], groups: list[str], out: str | None = None, min_sev: int | None = None, exclude=()) -> int:
+def pick(
+    paths: Paths,
+    rules: Rules,
+    ids: list[str],
+    groups: list[str],
+    out: str | None = None,
+    min_sev: int | None = None,
+    exclude=(),
+    cats: list[str] | None = None,
+) -> int:
     want = set(ids or ())
-    if min_sev is not None:
-        want |= {f["id"] for f in leftover(paths, groups) if int(f.get("severity") or 0) >= min_sev}
+    cat_set = {c.upper() for c in (cats or ()) if c}
+    if min_sev is not None or cat_set:
+        for f in leftover(paths, groups):
+            sev_ok = (min_sev is None) or (int(f.get("severity") or 0) >= min_sev)
+            cat_ok = (not cat_set) or (str(f.get("category") or "").upper() in cat_set)
+            if sev_ok and cat_ok:
+                want.add(f["id"])
     want -= set(exclude or ())
     chosen = collections.defaultdict(list)
     for g in groups:
@@ -889,7 +930,6 @@ def pick(paths: Paths, rules: Rules, ids: list[str], groups: list[str], out: str
     return len(rows)
 
 
-# --------------------------------------------------------------- Benchmark ----
 def benchmark(paths: Paths, rules: Rules, baseline: str, lo: int, hi: int) -> dict:
     cur_data = cstl_io.ensure_cstl(cstl_io.load_cstl(paths.project))
     old_data = cstl_io.ensure_cstl(cstl_io.load_cstl(baseline))
@@ -967,7 +1007,6 @@ def score(paths: Paths, rules: Rules, groups: list[str]) -> str:
     return out
 
 
-# --------------------------------------------------------------- Inventory ----
 _WORD = re.compile(r"[A-Za-z][A-Za-z’'\-]+")
 _TAGS = re.compile(r"</?[ib]>")
 
@@ -1097,7 +1136,6 @@ def inventory(paths: Paths, lo: int, hi: int, locked: str | None, min_count: int
     return inv
 
 
-# ----------------------------------------------------------- Log & External ----
 def log(
     paths: Paths,
     stage: str,
@@ -1233,7 +1271,6 @@ def dual_merge(project: str, files: list[str], out: str) -> dict:
     return rep
 
 
-# -------------------------------------------------------------------- CLI ----
 def main(argv=None):
     ap = argparse.ArgumentParser(description="Adversarial & dual-model review helpers")
     sub = ap.add_subparsers(dest="cmd", required=True)
@@ -1280,7 +1317,9 @@ def main(argv=None):
     common(sub.add_parser("stats"), groups=True)
     common(sub.add_parser("blind"), groups=True)
     common(sub.add_parser("hints"), files="FLAGS_JSONL")
-    common(sub.add_parser("final"), groups=True)
+    fn = sub.add_parser("final")
+    common(fn, groups=True)
+    fn.add_argument("--human-gate", action="store_true", help="Route A/B findings to review_ALL.md for human approval instead of auto-applying")
 
     m = sub.add_parser("merge")
     common(m, groups=True)
@@ -1289,6 +1328,7 @@ def main(argv=None):
     pk = sub.add_parser("pick")
     common(pk, groups=True)
     pk.add_argument("--ids", nargs="*", default=[])
+    pk.add_argument("--cats", nargs="*", default=[], help="Filter leftover findings by category (e.g. --cats A B)")
     pk.add_argument("--min-sev", type=int)
     pk.add_argument("--exclude", nargs="*", default=[])
     pk.add_argument("--out")
@@ -1367,13 +1407,13 @@ def main(argv=None):
     elif a.cmd == "hints":
         hints(paths, a.files)
     elif a.cmd == "final":
-        final(paths, rules, a.groups)
+        final(paths, rules, a.groups, human_gate=a.human_gate)
     elif a.cmd == "merge":
         merge(paths, a.groups, a.out)
     elif a.cmd == "pick":
-        if not a.ids and a.min_sev is None:
-            ap.error("pick needs --ids and/or --min-sev")
-        pick(paths, rules, a.ids, a.groups, a.out, a.min_sev, a.exclude)
+        if not a.ids and a.min_sev is None and not a.cats:
+            ap.error("pick needs --ids, --cats, and/or --min-sev")
+        pick(paths, rules, a.ids, a.groups, a.out, a.min_sev, a.exclude, cats=a.cats)
     elif a.cmd == "score":
         score(paths, rules, a.groups)
     return 0

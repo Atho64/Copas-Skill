@@ -76,6 +76,34 @@ def _match_token(token: str, text: str) -> bool:
     return latin_boundary_search(token, text, ignore_case=True) is not None
 
 
+def _split_speaker_parts(name: str) -> list[str]:
+    return [p.strip() for p in re.split(r"\s*(?:[&＆]|,(?!\s*(?:Jr|Sr|II|III)\b))\s*", name) if p.strip()]
+
+
+def _build_speaker_maps(chars: list[dict]) -> tuple[dict[str, str], dict[str, tuple[str, list[str]]]]:
+    """Return (exact_canonical_map, alias_only_map) keyed by normalized lowercase speaker name."""
+    exact: dict[str, str] = {}
+    alias_map: dict[str, tuple[str, list[str]]] = {}
+    for ch in chars:
+        src = str(ch.get("canonical") or ch.get("src") or "").strip()
+        render = src if ch.get("keep_source") else str(ch.get("render") or ch.get("dst") or "").strip()
+        if not src or not render:
+            continue
+        exact[normalize_apo(src).lower()] = render
+    for ch in chars:
+        src = str(ch.get("canonical") or ch.get("src") or "").strip()
+        render = src if ch.get("keep_source") else str(ch.get("render") or ch.get("dst") or "").strip()
+        if not src or not render:
+            continue
+        tokens = [tok for tok in render.split() if len(tok) >= 2]
+        for al in ch.get("aliases") or []:
+            al_s = str(al).strip()
+            key = normalize_apo(al_s).lower()
+            if al_s and key not in exact:
+                alias_map.setdefault(key, (render, tokens))
+    return exact, alias_map
+
+
 def verify(cstl_path: str, locked_path: str = "") -> list[dict]:
     data = ensure_cstl(load_cstl(cstl_path))
     locked = load_locked(locked_path)
@@ -88,6 +116,7 @@ def verify(cstl_path: str, locked_path: str = "") -> list[dict]:
     issues: list[dict] = []
     chars = locked.get("characters", [])
     terms = locked.get("terms", [])
+    spk_exact, spk_alias = _build_speaker_maps(chars)
 
     for ln in data.get("lines", []):
         if ln.get("_hidden"):
@@ -113,6 +142,36 @@ def verify(cstl_path: str, locked_path: str = "") -> list[dict]:
         msg_plain = _TAGS.sub("", msg)
         tmsg_plain = _TAGS.sub("", tmsg)
 
+        # Exact-form speaker check for single and grouped '&' speakers.
+        if sname and tname:
+            s_parts = _split_speaker_parts(sname)
+            t_parts = _split_speaker_parts(tname)
+            pairs = list(zip(s_parts, t_parts)) if len(s_parts) == len(t_parts) else [(sname, tname)]
+            for sp_src, sp_tgt in pairs:
+                s_key = normalize_apo(sp_src).lower()
+                t_norm = normalize_apo(sp_tgt).lower()
+                if s_key in spk_exact:
+                    exp_render = spk_exact[s_key]
+                    if t_norm != normalize_apo(exp_render).lower():
+                        issues.append({
+                            "line_num": num,
+                            "kind": "speaker_not_preserved",
+                            "name": sp_src,
+                            "render": exp_render,
+                            "detail": f"speaker '{sp_src}' translated as '{sp_tgt}', expected exact form '{exp_render}'",
+                        })
+                elif s_key in spk_alias:
+                    exp_render, parts_ok = spk_alias[s_key]
+                    allowed = {normalize_apo(exp_render).lower()} | {normalize_apo(p).lower() for p in parts_ok}
+                    if t_norm not in allowed:
+                        issues.append({
+                            "line_num": num,
+                            "kind": "speaker_not_preserved",
+                            "name": sp_src,
+                            "render": exp_render,
+                            "detail": f"speaker '{sp_src}' translated as '{sp_tgt}', expected '{exp_render}' (or matching name part)",
+                        })
+
         for ch in chars:
             src = str(ch.get("canonical") or ch.get("src") or "").strip()
             render = src if ch.get("keep_source") else str(ch.get("render") or ch.get("dst") or "").strip()
@@ -120,16 +179,6 @@ def verify(cstl_path: str, locked_path: str = "") -> list[dict]:
             candidates = [c for c in [src] + aliases if c]
             if not src or not render:
                 continue
-            # Check speaker name alignment when speaker matches this character
-            if sname and any(normalize_apo(c).lower() == normalize_apo(sname).lower() for c in candidates):
-                if tname and not _match_token(render, tname):
-                    issues.append({
-                        "line_num": num,
-                        "kind": "speaker_not_preserved",
-                        "name": sname,
-                        "render": render,
-                        "detail": f"speaker '{sname}' translated as '{tname}', expected '{render}'",
-                    })
             if normalize_apo(render) == normalize_apo(src) and has_cjk(src):
                 continue
             hit = any(_match_token(c, msg_plain) and _name_in_source(c, msg_plain) for c in candidates)
@@ -144,13 +193,24 @@ def verify(cstl_path: str, locked_path: str = "") -> list[dict]:
                         "detail": f"source has '{src}' but translation missing '{render}'",
                     })
 
+        # Catch wrong term translations on CJK->Latin as well as leaked raw source terms.
         for t in terms:
+            if t.get("optional"):
+                continue
             src = str(t.get("src") or "").strip()
             dst = str(t.get("dst") or "").strip()
-            if not src or t.get("keep_source") or not dst or normalize_apo(dst) == normalize_apo(src):
+            if not src or t.get("keep_source") or not dst or normalize_apo(dst).lower() == normalize_apo(src).lower():
                 continue
-            if _match_token(src, msg_plain) and not _match_token(dst, tmsg_plain) and _match_token(src, tmsg_plain):
-                issues.append({"line_num": num, "kind": "term_not_preserved", "src": src, "dst": dst})
+            dst_alts = [dst] + [str(a).strip() for a in (t.get("aliases") or []) if str(a).strip()]
+            if _match_token(src, msg_plain) and not any(_match_token(d, tmsg_plain) for d in dst_alts):
+                issues.append({
+                    "line_num": num,
+                    "kind": "term_not_preserved",
+                    "src": src,
+                    "dst": dst,
+                    "leaked_source": _match_token(src, tmsg_plain),
+                    "detail": f"source has term '{src}' but translation missing locked target '{dst}'",
+                })
 
     return issues
 

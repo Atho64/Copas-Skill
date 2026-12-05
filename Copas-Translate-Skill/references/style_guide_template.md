@@ -1,6 +1,6 @@
 # STYLE_GUIDE Template for Copas-Translate-Skill
 
-Copy this to `<WORK>/STYLE_GUIDE.md` and lock in project specifics (derived from the user-approved sample batch + saved project prompt). All workers in parallel mode and all review agents read this file.
+Copy this to `<WORK>/STYLE_GUIDE.md` during Phase 0 (after 100% story exploration) and finalize it once the user approves the Convention Proposal + `VOICE_PREVIEW.md` (`state approve`). All parallel translation workers and adversarial review agents read this file alongside `CATATAN_CERITA.md` (`STORY_NOTES.md`) and `scene_briefs.json`.
 
 ---
 
@@ -10,7 +10,7 @@ Copy this to `<WORK>/STYLE_GUIDE.md` and lock in project specifics (derived from
 - **Pair profile**: `references/language_pairs.md#{{pairKey}}` (primary default `ja-id`; also `en-id`, `ja-en`).
 - **Narration**: smooth, clear, everyday prose easy for general readers to understand (avoid obscure/archaic/stiff dictionary words unless character voice demands it, and avoid translationese like `telah`, `adalah`, passive `di-... oleh`, or stacked `yang`).
 - **Dialogue**: natural spoken rhythm matching each character's personality, age, and social distance.
-- **Pronoun policy**: follow the pairwise matrix in `CATATAN_CERITA.md` §2 (never collapse all speakers into one global `aku/kamu` or `saya/Anda`; use `saya/Anda` when formal distance calls for it, and omit pronouns when Indonesian reads naturally without them).
+- **Pronoun policy**: follow the dynamic pairwise matrix in `CATATAN_CERITA.md` §3 including mid-story shift boundaries (never collapse all speakers into one global `aku/kamu` or `saya/Anda`; use `saya/Anda` when formal distance calls for it, and omit pronouns when Indonesian reads naturally without them).
 
 ## 2. Quotation, Punctuation & Typography
 - **Dialogue quotes**: choose ONE and keep across all files — standard `"..."` (nested `'...'`) **OR** Japanese `「...」` (`『...』`) if `kagikakko` is enabled. Never double-wrap dialogue that already has a speaker tag.

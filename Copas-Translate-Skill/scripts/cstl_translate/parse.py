@@ -57,7 +57,7 @@ def _read_text_file(path: str) -> str:
         return f.read().decode("utf-8", errors="replace")
 
 
-# --- Luca TXT minimal parser (preserves raw behavior for round-trip) ---
+# Luca TXT parser: preserve raw behavior for round-trip export.
 
 def _split_luca_args(s: str) -> list[str]:
     args: list[str] = []

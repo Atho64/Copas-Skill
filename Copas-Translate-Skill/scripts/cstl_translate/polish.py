@@ -21,6 +21,7 @@ def apply_polish(
     by_num = {ln["line_num"]: ln for ln in data.get("lines", [])}
     dec = state.load(cstl_path)
     exc = state.token_exceptions(dec)
+    hlocked = state.human_locked(dec, data)
     if expected_batch is not None:
         expected = {line["line_num"]: line for line in expected_lines(expected_batch)}
         if not isinstance(polished, list) or any(not isinstance(item, dict) for item in polished):
@@ -30,6 +31,8 @@ def apply_polish(
             raise ValueError("corrections must have unique integer line numbers")
         for item in polished:
             num = item["line_num"]
+            if num in hlocked and not force:
+                raise ValueError(f"line {num} is human-locked; pass --force or unlock via 'state lock-lines --unlock'")
             source = expected.get(num)
             if source is None or "trans_message" not in source:
                 raise ValueError(f"line {num} is not in the expected translated batch")
@@ -59,12 +62,15 @@ def apply_polish(
         if expected_batch is None:
             data = ensure_cstl(load_cstl(cstl_path))
             by_num = {ln["line_num"]: ln for ln in data.get("lines", [])}
+            hlocked = state.human_locked(dec, data)
         sl, tl = data.get("source_lang", "Japanese"), data.get("target_lang", "Indonesian")
         applied = 0
         for it in polished:
             try:
                 num = int(it["line_num"]) if "line_num" in it else int(it["text_index"])
             except Exception:
+                continue
+            if num in hlocked and not force:
                 continue
             ln = by_num.get(num)
             if ln is None:

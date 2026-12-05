@@ -136,7 +136,6 @@ def inject_into_cstl(cstl_path: str, locked_path: str) -> None:
     print(f"injected glossary_text ({len(data['glossary_text'].splitlines())} entries) -> {cstl_path}")
 
 
-# ------------------------------------------------------------------ filter ----
 def _term_present(term: str, corpus: str) -> bool:
     t = normalize_apostrophes(term or "").strip()
     if not t:
@@ -184,7 +183,6 @@ def _texts_from_files(paths: list[str]) -> tuple[list[str], list[str]]:
     return texts, names
 
 
-# -------------------------------------------------------------------- lint ----
 def lint_locked(locked_data: dict) -> list[dict]:
     issues: list[dict] = []
     chars = locked_data.get("characters", []) or []
@@ -270,7 +268,6 @@ def lint_locked(locked_data: dict) -> list[dict]:
     return issues
 
 
-# ----------------------------------------------------------- merge-newterms ----
 def _known_entries(locked_data: dict) -> set[str]:
     known: set[str] = set()
     for c in locked_data.get("characters", []):

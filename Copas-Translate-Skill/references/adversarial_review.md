@@ -16,7 +16,7 @@ Polish passes with the same model catch surface phrasing, while subtle mistransl
 
 1. Bilingual reviewers looking directly at Japanese/English source rationalize awkward target prose ("technically it matches the source"). A monolingual **Blind Reader** catches awkward Indonesian/English syntax, wrong register, and unnatural dialogue rhythm immediately.
 2. Under **`--mode slim`** (recommended default):
-   - **All A & B findings** (mistranslations and target-language grammar/lexicon defects) go to Challenger because passing A/B edits auto-apply into the project.
+   - **All A & B findings** (mistranslations and target-language grammar/lexicon defects) go to Challenger. By default, passing A/B edits write to `apply_<G>.json` (except on **`human_locked`** lines, which are always shielded and routed to `review_ALL.md`!). Pass **`--human-gate`** to `review final` (or `"human_gate": true` in `config.json` / `--policy review_gate=human`) to route **all A/B/C/D findings** into `review_ALL.md` so the human reviews every single edit before anything touches `project.copas`.
    - **Flagged C/D findings** (backed by Blind Reader) auto-accept (`verdicts_<G>.auto.jsonl`) straight into the human review table (`review_ALL.md`), saving Challenger tokens.
    - **Unflagged C/D findings** still go to Challenger (unflagged stylistic edits have much higher false-positive rates).
    - **Waivers (`redline_waiver` / `_settled_override`) & `latin_change`** always go to Challenger; `latin_change` A-fixes stay human-reviewed (`review_ALL.md`) instead of auto-applying.
@@ -81,8 +81,8 @@ Store shared rules in `<work>/review/config.json` (root shared across `--run` pa
 <PFX> -m cstl_translate.batch apply work/project.copas work/review/apply_g*.json --source adversarial
 <PFX> -m cstl_translate.review merge work/project.copas g1 g2 D
 
-# 8. User selects C/D items from review_ALL.md -> pick -> apply
-<PFX> -m cstl_translate.review pick work/project.copas g1 g2 D --min-sev 2 --exclude g1-012
+# 8. User selects items from review_ALL.md (supports --ids, --cats A B, --min-sev, --exclude) -> apply (auto-locks as user!)
+<PFX> -m cstl_translate.review pick work/project.copas g1 g2 D --cats A B C --min-sev 2 --exclude g1-012
 <PFX> -m cstl_translate.batch apply work/project.copas work/review/apply_pick.json --source user
 
 # 9. Re-verify mechanical gates & inspect token ledger

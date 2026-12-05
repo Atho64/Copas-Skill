@@ -30,28 +30,32 @@ CR="PYTHONPATH=$CR_SKILL/scripts $CSTL_PY"
 $CT -m cstl_translate.parse --input "$WORK/id_input" --out "$WORK/project.copas" --name "My VN"
 $CT -m cstl_translate.cache stats "$WORK/project.copas"
 
-# 2. glossary (VNDB seed + pre-translation pending term discovery)
-# Optional: seed official VNDB character cast/names first:
-$CT -m cstl_translate.glossary vndb "$WORK/project.copas" --vn v17 --out "$WORK/glossary.locked.json" --cast-out "$WORK/vndb_cast.md"
+# 2. Phase 0 — glossary + 100% full-script story exploration + pre-translation approval gate
+# Optional: seed official VNDB character cast/names first (--max-spoiler 2 for full story truth):
+$CT -m cstl_translate.glossary vndb "$WORK/project.copas" --vn v17 --max-spoiler 2 --out "$WORK/glossary.locked.json" --cast-out "$WORK/vndb_cast.md"
 $CT -m cstl_translate.glossary from-project "$WORK/project.copas" --out "$WORK/glossary.locked.json"
-$CT -m cstl_translate.batch read "$WORK/project.copas" --task glossary --size 500 > "$WORK/glossary_batch_001.json"
-#   ... agent returns typed terms; merge, lint, and inject ...
+$CT -m cstl_translate.explore split "$WORK/project.copas" --target 1000 --locked "$WORK/glossary.locked.json" --out-dir "$WORK/explore"
+#   ... Story Explorer subagents read 100% of exp_G_bundle.md -> write notes_G.json ...
+$CT -m cstl_translate.explore validate "$WORK/project.copas" "$WORK/explore"/notes_*.json
+$CT -m cstl_translate.explore merge "$WORK/project.copas" "$WORK/explore"/notes_*.json \
+  --locked "$WORK/glossary.locked.json" --out-notes "$WORK/CATATAN_CERITA.md" \
+  --out-briefs "$WORK/scene_briefs.json" --out-terms "$WORK/explore_newterms.txt" --propose --mode A
+#   ... review/merge explore_newterms.txt, draft STYLE_GUIDE.md + VOICE_PREVIEW.md, present full story & conventions for user ACC ...
 $CT -m cstl_translate.glossary lint --locked "$WORK/glossary.locked.json"
 $CT -m cstl_translate.glossary inject "$WORK/project.copas" "$WORK/glossary.locked.json"
-$CT -m cstl_translate.scan "$WORK/project.copas" --locked "$WORK/glossary.locked.json" --mode pending
+$CT -m cstl_translate.state approve "$WORK/project.copas" --by user --mode A
 
-# 3. translation loop — serial (small/sample) or parallel read-once bundles (large VN)
+# 3. translation loop — serial (or `--calibration` for <=30-line Phase 3 engine test) or parallel read-once bundles
 # Serial:
-$CT -m cstl_translate.batch read "$WORK/project.copas" --size 100 > "$WORK/batch_001.json"
-$CT -m cstl_translate.batch write "$WORK/project.copas" "$WORK/translations_001.json" --expect-batch "$WORK/batch_001.json"
-# Parallel (after Mode A sample style confirmation):
-$CT -m cstl_translate.batch split "$WORK/project.copas" --target 250 --out-dir "$WORK/par" --context 20
-$CT -m cstl_translate.precedents "$WORK/project.copas" --for "$WORK/par"/grp_*_src.json --locked "$WORK/glossary.locked.json" --out "$WORK/CATATAN_CERITA.md"
-$CT -m cstl_translate.batch bundle "$WORK/project.copas" "$WORK/par"/grp_*_src.json --locked "$WORK/glossary.locked.json" --include "$WORK/STYLE_GUIDE.md" "$WORK/CATATAN_CERITA.md"
+$CT -m cstl_translate.batch read "$WORK/project.copas" --size 100 --require-approval > "$WORK/batch_001.json"
+$CT -m cstl_translate.batch write "$WORK/project.copas" "$WORK/translations_001.json" --expect-batch "$WORK/batch_001.json" --require-approval
+# Parallel (`scene_briefs.json` continuity + traps auto-injected into every bundle_N.md):
+$CT -m cstl_translate.batch split "$WORK/project.copas" --target 250 --out-dir "$WORK/par" --context 20 --require-approval
+$CT -m cstl_translate.batch bundle "$WORK/project.copas" "$WORK/par"/grp_*_src.json --locked "$WORK/glossary.locked.json" --include "$WORK/STYLE_GUIDE.md" "$WORK/CATATAN_CERITA.md" --require-approval
 # ... workers write trans_N.jsonl + newterms_N.txt; coordinator validates & writes serially ...
 $CT -m cstl_translate.batch validate "$WORK/par/grp_1_src.json" "$WORK/par/trans_1.jsonl" --project "$WORK/project.copas"
 $CT -m cstl_translate.glossary merge-newterms --locked "$WORK/glossary.locked.json" "$WORK/par"/newterms_*.txt --apply --inject "$WORK/project.copas"
-$CT -m cstl_translate.batch write "$WORK/project.copas" "$WORK/par"/trans_*.jsonl
+$CT -m cstl_translate.batch write "$WORK/project.copas" "$WORK/par"/trans_*.jsonl --require-approval
 
 # 4. quality loop (verify + scan + audit) + optional adversarial review (`review` + `batch apply`)
 $CT -m cstl_translate.verify "$WORK/project.copas" "$WORK/glossary.locked.json"

@@ -1,11 +1,11 @@
 ---
 name: copas-translate-skill
-description: Translate and review visual novels and books end-to-end through CopasTool backups (.copas, .copas.zip, legacy .cstl), VNTP JSON, EPUB, or Luca TXT. Primary focus on Japanese -> Indonesian (ja-id), plus English -> Indonesian (en-id) and Japanese -> English (ja-en). Features state/provenance tracking, filtered group bundles, live progress dashboard, mechanical audit/scan/verify gates, and slim adversarial / dual-model review.
+description: Translate and review visual novels and books through CopasTool backups (.copas, .copas.zip, legacy .cstl), VNTP JSON, EPUB, or Luca TXT. Primary focus on Japanese -> Indonesian (ja-id), plus English -> Indonesian (en-id) and Japanese -> English (ja-en). Includes full-script exploration, scene_briefs continuity, pre-translation approval gates, human co-pilot worksheets, state/provenance tracking, parallel group bundles, mechanical audit/scan/verify checks, and multi-role review.
 ---
 
 # Copas-Translate-Skill
 
-The coding agent acts as the translation and review engine; deterministic Python stdlib helpers (`Python >= 3.10`, zero required external packages except `beautifulsoup4` + `lxml` for optional raw EPUB import/export) handle I/O, state/provenance, parallel splitting/bundling, glossary enforcement, mechanical auditing, and adversarial review gates.
+The coding agent handles story reading, translation, and review while Python stdlib helpers (`Python >= 3.10`, `beautifulsoup4` + `lxml` optional for raw EPUB) handle I/O, full-script exploration (`explore`), cross-batch continuity (`scene_briefs.json`), pre-translation approval gates (`state propose/approve`), human co-pilot workflows (`copilot`), parallel bundling, glossary checks, mechanical linting, and review gates.
 
 Aligned with CopasTool `0.1.14-beta.4` (optional `[D]/[N]` dialogue tags, grouped `&` speakers, `ref_lang_1/2`, `.copas` / `.copas.zip`, `custom_index`). Read [references/copastool_workflows.md](references/copastool_workflows.md) when working with the app's UI, spreadsheets, Auto Copas, or Luna Hooker.
 
@@ -75,10 +75,17 @@ For `.copas`/`.copas.zip` backups, `batch read` and `batch bundle` automatically
 <PFX> -m cstl_translate.module load my-vn --work work
 ```
 
-### Shared Decisions & Provenance (`work/project.copas.decisions.json` & `.provenance.jsonl`)
+### Shared Decisions, Approval Gate & Provenance (`work/project.copas.decisions.json` & `.provenance.jsonl`)
 Maintain one central truth file read by `batch bundle`, `batch validate`, `audit`, `verify`, and `review`:
 
 ```bash
+# Pre-translation convention lifecycle (blocks mass batch split/bundle/write while status='pending'):
+<PFX> -m cstl_translate.state propose work/project.copas --mode A --explored-100pct --note "Awaiting user ACC"
+<PFX> -m cstl_translate.state approve work/project.copas --by user --mode A --policy honorifics=keep-jp --policy quotes=double
+<PFX> -m cstl_translate.state revoke work/project.copas --note "Revising pronoun matrix"
+
+# Settled terms, engine textbox/CP932 limits, source errata, token exceptions & custom regex lints:
+<PFX> -m cstl_translate.state limit work/project.copas --max-line-chars 54 --max-lines-per-box 3 --cp932-safe
 <PFX> -m cstl_translate.state settle work/project.copas --src "旧校舎" --dst "gedung sekolah lama" --note "confirmed"
 <PFX> -m cstl_translate.state errata work/project.copas 412 --note "Source typo: keep intended meaning"
 <PFX> -m cstl_translate.state token-exception work/project.copas 77 --reason "Intentional extra <i> tag"
@@ -90,59 +97,78 @@ Whenever corrections are written via `batch apply --source <label> --reason "...
 
 ---
 
-## 4. Glossary, `CATATAN_CERITA` & `STYLE_GUIDE`
+## 4. Phase 0: full-script exploration, glossary, and approval gate
 
-1. **Seed & extract**:
-   - **From VNDB** (official character names, readings, aliases, roles, gender, non-spoiler notes):
+Before writing translations to `project.copas`, explore 100% of the script with `explore`, build `scene_briefs.json`, `CATATAN_CERITA.md`, and `STYLE_GUIDE.md`, prepare a 15-25 line `VOICE_PREVIEW.md`, and wait for user approval (`state approve`). See [references/story_exploration.md](references/story_exploration.md).
+
+1. **Seed cast and glossary (VNDB + project)**:
+   - From VNDB (pass `--max-spoiler 2` so full cast roles, aliases, and hidden identities are included):
      ```bash
-     # Search by title or pass VN ID / URL directly (e.g. --vn v17):
      <PFX> -m cstl_translate.glossary vndb --search --query "My VN"
-     <PFX> -m cstl_translate.glossary vndb work/project.copas --vn v17 --out work/glossary.locked.json --cast-out work/vndb_cast.md --inject
+     <PFX> -m cstl_translate.glossary vndb work/project.copas --vn v17 --max-spoiler 2 --out work/glossary.locked.json --cast-out work/vndb_cast.md
      ```
-     (`--merge` appends into an existing `glossary.locked.json` without overwriting confirmed spellings; `--matched-only` keeps only characters found in the project; `--split-names auto|all|none` splits standalone family names, given names, and paired nicknames; `--max-spoiler 0|1|2` and `--name-order family-given|given-family` control spoilers and Hepburn order.)
-   - **From project / script**:
+     (`--merge` appends without overwriting confirmed spellings; `--matched-only` keeps only characters found in the project; `--split-names auto|all|none` splits standalone family/given names and nicknames.)
+   - From an existing project:
      ```bash
      <PFX> -m cstl_translate.glossary from-project work/project.copas --out work/glossary.locked.json
-     <PFX> -m cstl_translate.batch read work/project.copas --task glossary --size 500 --offset 0 > work/glossary_batch_001.json
-     # Convert agent's `[type] source = target {desc}` or `src\tdst` terms, review, and inject:
-     <PFX> -m cstl_translate.glossary from-text --text work/new_terms.txt --out work/glossary.candidates.json
-     <PFX> -m cstl_translate.glossary lint --locked work/glossary.locked.json
-     <PFX> -m cstl_translate.glossary inject work/project.copas work/glossary.locked.json
      ```
-     Keep standalone family/given names and nicknames separate; do not merge distinct characters sharing a surname. Respect `keep_source: true`.
-2. **Pre-translation discoveries**:
+2. **Full-script exploration (`explore`)**:
    ```bash
-   <PFX> -m cstl_translate.scan work/project.copas --locked work/glossary.locked.json --mode pending
+   <PFX> -m cstl_translate.explore scan work/project.copas --locked work/glossary.locked.json --out work/explore/scan.json --dossier work/explore/MECHANICAL_SCAN.md
+   <PFX> -m cstl_translate.explore split work/project.copas --target 1000 --context 25 --locked work/glossary.locked.json --out-dir work/explore
+   # Parallel explorer subagents read 100% of exp_G_bundle.md and write work/explore/notes_G.json
+   <PFX> -m cstl_translate.explore validate work/project.copas work/explore/notes_*.json
+   <PFX> -m cstl_translate.explore merge work/project.copas work/explore/notes_*.json \
+     --locked work/glossary.locked.json \
+     --out-notes work/CATATAN_CERITA.md \
+     --out-briefs work/scene_briefs.json \
+     --out-terms work/explore_newterms.txt \
+     --propose --mode H
    ```
-3. **Facts & style**: fill [references/catatan_cerita_template.md](references/catatan_cerita_template.md) (especially the pairwise Pronoun & Address Matrix for `ja-id` / `en-id`) and [references/style_guide_template.md](references/style_guide_template.md). If resuming a partially translated project, generate `work/CATATAN_CERITA.md` automatically via `precedents`.
+   - Merge reviewed `work/explore_newterms.txt` into `work/glossary.locked.json` (`glossary merge-newterms --locked work/glossary.locked.json work/explore_newterms.txt --apply`), run `glossary lint`, and fill `work/STYLE_GUIDE.md` ([references/style_guide_template.md](references/style_guide_template.md)).
+   - Draft `work/VOICE_PREVIEW.md` (15-25 representative lines across narration and main speakers, leaving `project.copas` untouched).
+   - If resuming a partially translated project, run `precedents` to capture existing renderings.
+3. **Present full story and conventions, then unlock via `state approve`**:
+   - Show the full story summary (including twists, route endings, true identities of `???` speakers, and mid-story relationship/address shifts), the pairwise pronoun/address matrix, project policies, open ambiguities, and `VOICE_PREVIEW.md`.
+   - Pause until the user approves (`batch split`, `batch bundle`, and `batch write` reject mass translation while `conventions.status == "pending"`).
+   - Once approved:
+     ```bash
+     <PFX> -m cstl_translate.glossary inject work/project.copas work/glossary.locked.json
+     <PFX> -m cstl_translate.state approve work/project.copas --by user --mode H \
+       --policy honorifics=keep-jp --policy quotes=double --policy sfx=indonesian-natural
+     ```
 
 ---
 
-## 5. Intervention Modes & Translation Loop
+## 5. Modes and translation loop
 
-Confirm the user's mode before mass translation:
-- **Mode A (Sample-then-Auto, default)**: translate an opening sample (up to ~1000 lines / opening chapter for full VNs so the main cast appears, or ~100–200 lines for shorter works; summarize the pronoun matrix and representative dialogue per character for sign-off instead of dumping all raw lines), confirm voice/pronouns/honorifics/quotes with the user, then proceed automatically (pausing only on ambiguous new entities).
-- **Mode B (Every-Batch Review)**: show each batch for sign-off before write-back.
-- **Mode C (Fully Auto)**: translate end-to-end, logging uncertain out-of-glossary names to `needs_review` for final summary.
+Confirm the mode during Phase 0:
+- **Mode H (Human co-pilot / wave checkpoints)**: after `state approve`, translate in chapter/arc waves (~1,000-2,500 lines), pause after each wave with `copilot checkpoint` + `HUMAN_QUESTIONS.md` (for puns, lyrics, new terms, and voice samples), use `copilot export-sheet` / `import-sheet` for manual scene edits, and hold all review categories (`A/B/C/D`) for user selection via `review final --human-gate`. Lines chosen or edited by the user stay `human_locked` ([references/human_copilot.md](references/human_copilot.md)).
+- **Mode A (Approve upfront, then auto-translate)**: get user sign-off on the full story conventions and `VOICE_PREVIEW.md`, then translate automatically.
+- **Mode B (Approve upfront + per-batch sign-off)**: after `state approve`, also show each batch before write-back.
+- **Mode C (Unattended mode)**: use only when the user explicitly requests unattended execution upfront; run 100% exploration, unlock via `state approve --by auto --mode C`, and log uncertain choices to `needs_review`.
 
-### Serial Loop (Small/Medium Projects or Sample Batch)
+### Serial Loop (Small Projects or Calibration Sample)
 ```bash
-<PFX> -m cstl_translate.batch read work/project.copas --size 100 > work/batch_001.json
-# Agent translates `lines` 1:1 following references/translation_rules.md + references/language_pairs.md
-<PFX> -m cstl_translate.batch write work/project.copas work/translations_001.json --expect-batch work/batch_001.json
+<PFX> -m cstl_translate.batch read work/project.copas --size 100 --require-approval > work/batch_001.json
+# Agent translates `lines` 1:1 following references/translation_rules.md + references/language_pairs.md + packet `scene_brief`
+<PFX> -m cstl_translate.batch write work/project.copas work/translations_001.json --expect-batch work/batch_001.json --require-approval
 ```
 - Windows PowerShell 5.1 note: write CLI JSON with `| Out-File -LiteralPath work/batch_001.json -Encoding utf8` (avoid `>` UTF-16).
-- `--expect-batch` enforces exact count, order, `line_num`, speaker presence, snapshot freshness, and token/markup fidelity atomically before backup/write. Every write uses an advisory file lock, retains up to `CSTL_BACKUP_KEEP` (default 10) backups, and saves atomically.
+- `--expect-batch` enforces exact count, order, `line_num`, speaker presence, snapshot freshness, and token/markup fidelity atomically before backup/write. Every write uses an advisory file lock, retains up to `CSTL_BACKUP_KEEP` (default 10) backups, and saves atomically. (Use `--calibration` on `batch write` only when testing $\le 30$ engine-injection sample lines while conventions are still `pending`.)
 
-### Parallel Bundle Loop (Large VNs)
-See [references/parallel_translation.md](references/parallel_translation.md). Summary:
+### Parallel Bundle Loop (Large VNs with Cross-Subagent Continuity)
+See [references/parallel_translation.md](references/parallel_translation.md). `batch bundle` automatically slices `work/scene_briefs.json` (`Story So Far`, `Handoff State from Previous Subagent`, `Global Identity Truths`, active shifts, callbacks, and `traps`) into each `bundle_<N>.md` so subagents never lose context across chunks:
 ```bash
-<PFX> -m cstl_translate.batch split work/project.copas --target 250 --out-dir work/par --context 20
-<PFX> -m cstl_translate.batch bundle work/project.copas work/par/grp_*_src.json --locked work/glossary.locked.json --include work/STYLE_GUIDE.md work/CATATAN_CERITA.md
-# Workers read ONE bundle_N.md and write ONE trans_N.jsonl + newterms_N.txt (never touching project.copas)
+<PFX> -m cstl_translate.batch split work/project.copas --target 250 --out-dir work/par --context 20 --require-approval
+<PFX> -m cstl_translate.batch bundle work/project.copas work/par/grp_*_src.json --locked work/glossary.locked.json --include work/STYLE_GUIDE.md work/CATATAN_CERITA.md --require-approval
+# Workers read ONE bundle_N.md and write ONE trans_N.jsonl + newterms_N.txt (+ optional uncertain_N.jsonl for puns/nuance)
 <PFX> -m cstl_translate.batch validate work/par/grp_1_src.json work/par/trans_1.jsonl --project work/project.copas
 <PFX> -m cstl_translate.glossary merge-newterms --locked work/glossary.locked.json work/par/newterms_*.txt --apply --inject work/project.copas
-<PFX> -m cstl_translate.batch write work/project.copas work/par/trans_*.jsonl
+<PFX> -m cstl_translate.batch write work/project.copas work/par/trans_*.jsonl --require-approval
+# Mode H Co-Pilot triage after each wave (or anytime human edits a scene):
+<PFX> -m cstl_translate.copilot checkpoint work/project.copas --par-dir work/par --out work/WAVE_CHECKPOINT.md
+<PFX> -m cstl_translate.copilot resolve work/project.copas work/HUMAN_QUESTIONS.md
 ```
 Watch live worker progress anytime with `progress work/project.copas --once | --watch | --line | --serve 8765 --open`.
 
@@ -207,7 +233,9 @@ To eliminate subtle mistranslations (`誰が誰に`, modality, flipped negation,
 | `cstl_io` | `status <project>` |
 | `parse` | `--input ... --out ... [--import-project] [--type auto\|json\|epub\|luca] [--source-lang] [--target-lang]` |
 | `cache` | `stats` · `show --range` · `dump --out [--changed-since]` · `set-hidden --apply` · `fill-dupes --apply` |
-| `state` | `show` · `settle` · `errata` · `token-exception` / `tag-exception` · `lint-rule` · `card` |
+| `explore` | `scan` · `split --out-dir` · `validate` · `merge --out-notes --out-briefs [--propose]` |
+| `copilot` | `questions --out` · `resolve` · `export-sheet` · `import-sheet` · `checkpoint --out` |
+| `state` | `show` · `propose` · `approve` · `revoke` · `limit` · `lock-lines` · `settle` · `errata` · `token-exception` · `lint-rule` · `card` |
 | `prompt` | `init [--project \| --format]` · `extract` |
 | `module` | `create` · `list` · `show` · `load --work` |
 | `glossary` | `vndb` · `from-project` · `from-text` · `extract` · `inject` · `filter` · `lint` · `merge-newterms` |
@@ -218,7 +246,7 @@ To eliminate subtle mistranslations (`誰が誰に`, modality, flipped negation,
 | `verify` | `<project> [locked] [--baseline] [--write-baseline] [--json] [--out]` |
 | `scan` | `<project> --locked L --mode all\|discover\|terms\|strays\|merges\|pending [--out]` |
 | `audit` | `<project> [--out] [--json] [--allow-tag-mismatch]` |
-| `review` | `blind` · `hints` · `rules` · `check` · `pre` · `segs` · `inventory` · `stats` · `final` · `merge` · `pick` · `benchmark` · `score` · `log` · `ledger` · `import` · `dual-merge` |
+| `review` | `blind` · `hints` · `rules` · `check` · `pre` · `segs` · `inventory` · `stats` · `final [--human-gate]` · `merge` · `pick [--cats]` · `benchmark` · `score` · `log` · `ledger` · `import` · `dual-merge` |
 | `progress` | `<project> [--once\|--watch\|--line\|--json\|--serve PORT]` |
 | `export` | `--cstl <project> --output <dir> --format copas-zip\|copas\|auto\|json\|epub\|luca [--name BASE]` |
 

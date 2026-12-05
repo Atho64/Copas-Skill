@@ -8,9 +8,9 @@ Use this workflow when translating or polishing large VNs concurrently across in
 
 ## When to Use
 
-- Large project (hundreds+ lines) with settled style.
-- **Style settled first**: translate one opening sample (~1 chapter/scene) using Intervention Mode A and get user sign-off on register, pronouns, honorifics, and quotation style before launching parallel workers.
-- Locked glossary (`work/glossary.locked.json`) and saved project prompts are ready.
+- Large project (hundreds+ lines) after **Phase 0 (100% Story Exploration & Convention Approval)** is complete.
+- **Conventions approved first (`state approve`)**: complete `explore` (`CATATAN_CERITA.md` + `scene_briefs.json`), `STYLE_GUIDE.md`, and `VOICE_PREVIEW.md`, get user sign-off, and unlock the mechanical gate via `state approve` (`batch split` and `batch bundle` block while `conventions.status == "pending"`).
+- Locked glossary (`work/glossary.locked.json`), `work/scene_briefs.json`, and saved project prompts are ready.
 
 ## Iron Rule: Subagents Never Touch `project.copas`
 
@@ -56,7 +56,8 @@ Settle recurring new speakers, places, or coined terms into `work/glossary.locke
 ```
 Each `work/par/bundle_<N>.md` packs into **one file**:
 - Delivery contract (`trans_<N>.jsonl` + `newterms_<N>.txt` paths & exact schema)
-- `state card` (settled decisions, source errata, token exceptions, protected meaning fixes)
+- `state card` (**approved project conventions**, settled decisions, source errata, token exceptions, protected meaning fixes)
+- **Sliced `scene_briefs.json` continuity** (`Story So Far`, `Handoff State from Previous Subagent`, `Global Identity Truths`, active relationship/address shifts, cross-chapter callbacks, and line-specific translation `traps` overlapping group `N`)
 - Resolved active project prompt (`prompt_header`)
 - `STYLE_GUIDE.md` / `CATATAN_CERITA.md` / `user_prompt.md`
 - **Filtered group glossary TSV** (only characters & terms appearing in group `N`)

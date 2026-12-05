@@ -9,7 +9,7 @@ import re
 from collections import Counter
 from pathlib import Path
 
-from . import audit, cache as cache_mod, glossary as glossary_mod, langpair, state
+from . import audit, cache as cache_mod, explore as explore_mod, glossary as glossary_mod, langpair, state
 from .cstl_io import (
     backup_cstl,
     ensure_cstl,
@@ -73,6 +73,7 @@ def read_context_batch(
     offset=0,
     files=None,
     brief_path=None,
+    scene_briefs_path=None,
 ) -> dict:
     data = ensure_cstl(load_cstl(cstl_path))
     selected = _selected_lines(data, size, task, offset, files)
@@ -103,6 +104,16 @@ def read_context_batch(
         brief_text = brief.read_text(encoding="utf-8-sig")
         brief_source = str(brief.resolve())
 
+    scene_brief_text = ""
+    sb_resolved = explore_mod.find_scene_briefs_path(str(cstl_path), scene_briefs_path)
+    if sb_resolved and selected:
+        try:
+            sb_data = json.loads(Path(sb_resolved).read_text(encoding="utf-8-sig"))
+            nums_sel = [int(ln["line_num"]) for ln in selected]
+            scene_brief_text = explore_mod.slice_scene_brief(sb_data, min(nums_sel), max(nums_sel))
+        except (OSError, json.JSONDecodeError):
+            scene_brief_text = ""
+
     return {
         "source_lang": data["source_lang"],
         "target_lang": data["target_lang"],
@@ -113,6 +124,7 @@ def read_context_batch(
         "currentBackground": data.get("currentBackground", ""),
         "project_brief": brief_text,
         "project_brief_source": brief_source,
+        "scene_brief": scene_brief_text,
         "context_before": records(preceding),
         "lines": records(selected),
         "context_after": records(following),
@@ -138,7 +150,6 @@ def read_translated_batch(cstl_path: str, size: int = 100, offset: int = 0) -> l
     return out
 
 
-# --------------------------------------------------------------- IO helpers ----
 def _row_line_num(row: dict) -> int:
     if "line_num" in row:
         return int(row["line_num"])
@@ -217,7 +228,17 @@ def write_back(
     expected_batch=None,
     *,
     allow_tag_mismatch: bool = False,
+    require_approval: bool = False,
+    calibration: bool = False,
+    force: bool = False,
 ) -> int:
+    state.check_translation_gate(
+        cstl_path,
+        require_approval=require_approval,
+        line_count=len(translations) if isinstance(translations, list) else None,
+        calibration=calibration,
+        force=force,
+    )
     data = ensure_cstl(load_cstl(cstl_path))
     by_num = {ln["line_num"]: ln for ln in data.get("lines", [])}
     dec = state.load(cstl_path)
@@ -292,11 +313,21 @@ def write_gated(
     *,
     force: bool = False,
     allow_tag_mismatch: bool = False,
+    require_approval: bool = False,
+    calibration: bool = False,
 ) -> dict:
     """Gate + write JSON/JSONL translations without --expect-batch, returning summary + rejected."""
+    state.check_translation_gate(
+        cstl_path,
+        require_approval=require_approval,
+        line_count=len(translations),
+        calibration=calibration,
+        force=force,
+    )
     dec = state.load(cstl_path)
     exc = state.token_exceptions(dec)
     rules = state.lint_rules(dec)
+    lims = state.limits(dec)
     res = {"total": len(translations), "applied": 0, "rejected": [], "warnings": {}}
     with locked(cstl_path):
         backup_cstl(cstl_path)
@@ -304,6 +335,7 @@ def write_gated(
         by_num = {int(ln["line_num"]): ln for ln in data.get("lines", [])}
         sl, tl = data.get("source_lang", "Japanese"), data.get("target_lang", "Indonesian")
         disable_empty = bool(data.get("disable_empty_line_validation"))
+        hlocked = state.human_locked(dec, data)
 
         for it in translations:
             try:
@@ -314,6 +346,9 @@ def write_gated(
             ln = by_num.get(num)
             if ln is None:
                 res["rejected"].append({"line_num": num, "reason": "unknown_line_num"})
+                continue
+            if num in hlocked and ln.get("is_translated") and not force:
+                res["rejected"].append({"line_num": num, "reason": "human_locked"})
                 continue
             tmsg = _extract_trans_message(it)
             if tmsg is None:
@@ -345,6 +380,7 @@ def write_gated(
                 token_exceptions=exc,
                 rules=rules,
                 disable_empty=disable_empty,
+                limits=lims,
             )
             if hard and not force:
                 res["rejected"].append({"line_num": num, "reason": ",".join(hard)})
@@ -373,6 +409,7 @@ def apply_rows(
     dec = state.load(cstl_path)
     exc = state.token_exceptions(dec)
     rules = state.lint_rules(dec)
+    lims = state.limits(dec)
     res = {"total": len(rows), "applied": 0, "rejected": [], "warnings": {}, "changes": []}
     with locked(cstl_path):
         backup_cstl(cstl_path)
@@ -380,6 +417,8 @@ def apply_rows(
         by_num = {int(ln["line_num"]): ln for ln in data.get("lines", [])}
         sl, tl = data.get("source_lang", "Japanese"), data.get("target_lang", "Indonesian")
         disable_empty = bool(data.get("disable_empty_line_validation"))
+        hlocked = state.human_locked(dec, data)
+        is_user_src = str(source or "").split(":")[0] == "user"
 
         for it in rows:
             try:
@@ -390,6 +429,9 @@ def apply_rows(
             ln = by_num.get(num)
             if ln is None:
                 res["rejected"].append({"line_num": num, "reason": "unknown_line_num"})
+                continue
+            if num in hlocked and not is_user_src and not force:
+                res["rejected"].append({"line_num": num, "reason": "human_locked"})
                 continue
             old_msg = ln.get("trans_message") or ""
             old_name = ln.get("trans_name")
@@ -435,6 +477,7 @@ def apply_rows(
                 token_exceptions=exc,
                 rules=rules,
                 disable_empty=disable_empty,
+                limits=lims,
             )
             if hard and not force:
                 res["rejected"].append({"line_num": num, "reason": ",".join(hard)})
@@ -451,6 +494,8 @@ def apply_rows(
                 })
             ln["trans_message"] = new_msg
             ln["trans_name"] = new_name
+            if is_user_src:
+                ln["_human_locked"] = True
             if not ln.get("is_translated") and (new_msg.strip() or disable_empty):
                 ln["is_translated"] = True
             res["applied"] += 1
@@ -459,11 +504,12 @@ def apply_rows(
     if source:
         why = {_row_line_num(r): r.get("reason") or reason for r in rows if any(k in r for k in ("line_num", "text_index", "i"))}
         state.record(cstl_path, [{**c, "source": source, "reason": why.get(c["line_num"])} for c in res["changes"]])
+        if is_user_src and res["changes"]:
+            state.lock_human_lines(cstl_path, [c["line_num"] for c in res["changes"]], note=reason or "user edit")
     log_event(cstl_path, {"event": "apply", "source": source, "applied": res["applied"], "changed": len(res["changes"]), "rejected": len(res["rejected"])})
     return res
 
 
-# ------------------------------------------------------------------ split ----
 def _file_runs(data: dict) -> list[tuple[str, list[dict]]]:
     runs: list[tuple[str, list[dict]]] = []
     for ln in _ordered_lines(data):
@@ -507,7 +553,10 @@ def split_project(
     prefix: str = "",
     only: set[int] | None = None,
     include_polished: bool = False,
+    require_approval: bool = False,
 ) -> dict:
+    if stage == "translate":
+        state.check_translation_gate(cstl_path, require_approval=require_approval)
     data = ensure_cstl(load_cstl(cstl_path))
     before = int(data.get("context_lines", 15) if context_before is None else context_before)
     after = int(data.get("context_lines_after", 0) if context_after is None else context_after)
@@ -620,7 +669,6 @@ def split_project(
     return {"stage": stage, "target": target, "pending": sum(r["count"] for r in rows), "groups": rows}
 
 
-# --------------------------------------------------------------- bundle ----
 def glossary_tsv(locked_data: dict) -> str:
     lines = []
     for c in locked_data.get("characters", []):
@@ -655,7 +703,12 @@ def make_bundle(
     ctx_json: str | None = None,
     out_file: str | None = None,
     newterms_file: str | None = None,
+    uncertain_file: str | None = None,
+    scene_briefs_path: str | None = None,
+    require_approval: bool = False,
 ) -> dict:
+    if stage == "translate":
+        state.check_translation_gate(cstl_path, require_approval=require_approval)
     data = ensure_cstl(load_cstl(cstl_path))
     rows = load_translations(src_json)
     nums = [int(r["line_num"]) for r in rows] if rows else [0]
@@ -689,11 +742,29 @@ def make_bundle(
         ]
         if newterms_file:
             parts.append(f"- Write out-of-glossary new proper nouns/terms to `{newterms_file}`, one per line as `[type] source = target {{note}}` or `source<TAB>target`.")
-        parts += ["- Reply concisely with: translated count, newterms count, and up to 5 uncertain lines (line_num + note).", ""]
+        if uncertain_file:
+            parts.append(
+                f"- **Human Co-Pilot Escalation**: whenever a line has wordplay/puns, song lyrics/poetry, cultural jokes, "
+                f"or nuanced choices where human input helps, ALSO append a JSON object per line to `{uncertain_file}`: "
+                '`{"line_num": N, "kind": "pun|lyric|nuance|pronoun|term", "question": "...", "options": {"A": "...", "B": "..."}, "chosen": "A"}` '
+                "(still write your best choice `A` into your main JSONL output so the batch stays complete)."
+            )
+        parts += ["- Reply concisely with: translated count, newterms count, and uncertain lines logged.", ""]
 
     card_txt = state.card(cstl_path, min(nums), max(nums))
     if card_txt:
         parts += [card_txt]
+
+    sb_resolved = explore_mod.find_scene_briefs_path(cstl_path, scene_briefs_path)
+    if sb_resolved and rows:
+        try:
+            with open(sb_resolved, "r", encoding="utf-8-sig") as f:
+                sb_data = json.load(f)
+            sb_slice = explore_mod.slice_scene_brief(sb_data, min(nums), max(nums))
+            if sb_slice:
+                parts += [sb_slice]
+        except (OSError, json.JSONDecodeError):
+            pass
 
     if pinfo["instruction"].strip():
         parts += [f"## Active Project Prompt ({pinfo['prompt_source']}:{pinfo['prompt_field']})", pinfo["instruction"].strip(), ""]
@@ -738,7 +809,6 @@ def make_bundle(
     return {"bundle": out_md, "lines": len(rows), "chars": len(txt)}
 
 
-# ------------------------------------------------------------- validate ----
 def validate(
     src_rows: list[dict],
     trans_rows: list[dict],
@@ -763,6 +833,7 @@ def validate(
     disable_empty = False
     exc: set[int] = set()
     rules = ()
+    lims: dict = {}
     if cstl_path and os.path.exists(cstl_path):
         data = ensure_cstl(load_cstl(cstl_path))
         sl = data.get("source_lang", "Japanese")
@@ -771,6 +842,7 @@ def validate(
         dec = state.load(cstl_path)
         exc = state.token_exceptions(dec)
         rules = state.lint_rules(dec)
+        lims = state.limits(dec)
 
     seg_hard, soft = [], {}
     for r in trans_rows:
@@ -795,6 +867,7 @@ def validate(
             token_exceptions=exc,
             rules=rules,
             disable_empty=disable_empty,
+            limits=lims,
         )
         if h:
             seg_hard.append({"line_num": num, "reasons": h})
@@ -845,6 +918,8 @@ def main(argv=None):
     r.add_argument("--context-before", type=int, help="Override saved context_lines")
     r.add_argument("--context-after", type=int, help="Override saved context_lines_after")
     r.add_argument("--brief", help="Use this project brief instead of the optional <backup>.brief.md sidecar")
+    r.add_argument("--scene-briefs", help="Explicit scene_briefs.json path (auto-detected by default)")
+    r.add_argument("--require-approval", action="store_true", help="Require approved project conventions in decisions.json")
 
     rt = sub.add_parser("read-translated", help="Print next translated batch (for polish/review)")
     rt.add_argument("cstl_path")
@@ -870,6 +945,7 @@ def main(argv=None):
     sp.add_argument("--prefix", default="")
     sp.add_argument("--changed-since", metavar="OLD_PROJECT")
     sp.add_argument("--include-polished", action="store_true")
+    sp.add_argument("--require-approval", action="store_true", help="Require approved project conventions when stage=translate")
 
     bd = sub.add_parser("bundle", help="Build one self-contained read-once bundle_<gid>.md per group")
     bd.add_argument("cstl_path")
@@ -877,6 +953,8 @@ def main(argv=None):
     bd.add_argument("--stage", choices=["translate", "polish", "review"], default="translate")
     bd.add_argument("--locked", help="glossary.locked.json (default <cstl_dir>/glossary.locked.json)")
     bd.add_argument("--include", nargs="*", default=[], metavar="MD")
+    bd.add_argument("--scene-briefs", help="Explicit scene_briefs.json path (auto-detected in work dir)")
+    bd.add_argument("--require-approval", action="store_true", help="Require approved project conventions when stage=translate")
     bd.add_argument("--out-dir")
 
     va = sub.add_parser("validate", help="Validate worker translation JSON/JSONL against grp_N_src.json")
@@ -891,6 +969,8 @@ def main(argv=None):
     w.add_argument("--expect-batch", help="Validate exact alignment, speakers, snapshot, and integrity before writing")
     w.add_argument("--force", action="store_true")
     w.add_argument("--allow-tag-mismatch", action="store_true")
+    w.add_argument("--require-approval", action="store_true", help="Require approved project conventions in decisions.json")
+    w.add_argument("--calibration", action="store_true", help="Allow <=30 sample injection lines while conventions are pending")
 
     ay = sub.add_parser("apply", help="Apply fixes (full text or patches [[old, new]]), preserving status")
     ay.add_argument("cstl_path")
@@ -903,9 +983,11 @@ def main(argv=None):
     a = ap.parse_args(argv)
     if a.cmd == "read":
         try:
+            if a.task in ("translate", "agent") and a.require_approval:
+                state.check_translation_gate(a.cstl_path, require_approval=True)
             if a.lines_only and (a.context_before is not None or a.context_after is not None or a.brief is not None):
                 ap.error("context/brief overrides cannot be used with --lines-only")
-            batch = read_context_batch(a.cstl_path, a.size, a.context_before, a.context_after, a.task, a.offset, a.files, a.brief)
+            batch = read_context_batch(a.cstl_path, a.size, a.context_before, a.context_after, a.task, a.offset, a.files, a.brief, a.scene_briefs)
             if a.lines_only:
                 batch = batch["lines"]
         except (OSError, ValueError) as e:
@@ -924,23 +1006,24 @@ def main(argv=None):
     elif a.cmd == "split":
         try:
             rng = cache_mod.parse_range(a.range)
+            data = ensure_cstl(load_cstl(a.cstl_path))
+            only = cache_mod.changed_line_nums(data, a.changed_since) if a.changed_since else None
+            plan = split_project(
+                a.cstl_path,
+                target=a.target,
+                out_dir=a.out_dir,
+                context_before=a.context_before,
+                context_after=a.context_after,
+                stage=a.stage,
+                index_range=rng,
+                files=a.files,
+                prefix=a.prefix,
+                only=only,
+                include_polished=a.include_polished,
+                require_approval=a.require_approval,
+            )
         except ValueError as e:
             ap.error(str(e))
-        data = ensure_cstl(load_cstl(a.cstl_path))
-        only = cache_mod.changed_line_nums(data, a.changed_since) if a.changed_since else None
-        plan = split_project(
-            a.cstl_path,
-            target=a.target,
-            out_dir=a.out_dir,
-            context_before=a.context_before,
-            context_after=a.context_after,
-            stage=a.stage,
-            index_range=rng,
-            files=a.files,
-            prefix=a.prefix,
-            only=only,
-            include_polished=a.include_polished,
-        )
         print(json.dumps(plan, ensure_ascii=False, indent=1))
     elif a.cmd == "bundle":
         cstl_dir = os.path.dirname(os.path.abspath(a.cstl_path))
@@ -952,17 +1035,24 @@ def main(argv=None):
             ctx = os.path.join(os.path.dirname(os.path.abspath(src)), f"grp_{gid}_ctx.json")
             outf = None if a.stage == "review" else os.path.join(d, f"{'trans' if a.stage == 'translate' else 'polished'}_{gid}.jsonl")
             nt = os.path.join(d, f"newterms_{gid}.txt") if a.stage == "translate" else None
-            r_info = make_bundle(
-                a.cstl_path,
-                src,
-                os.path.join(d, f"bundle_{gid}.md"),
-                stage=a.stage,
-                locked_path=locked_path,
-                includes=a.include,
-                ctx_json=ctx,
-                out_file=outf,
-                newterms_file=nt,
-            )
+            unc = os.path.join(d, f"uncertain_{gid}.jsonl") if a.stage == "translate" else None
+            try:
+                r_info = make_bundle(
+                    a.cstl_path,
+                    src,
+                    os.path.join(d, f"bundle_{gid}.md"),
+                    stage=a.stage,
+                    locked_path=locked_path,
+                    includes=a.include,
+                    ctx_json=ctx,
+                    out_file=outf,
+                    newterms_file=nt,
+                    uncertain_file=unc,
+                    scene_briefs_path=a.scene_briefs,
+                    require_approval=a.require_approval,
+                )
+            except ValueError as e:
+                ap.error(str(e))
             print(f"[{gid}] {r_info['lines']} lines, {r_info['chars']} chars -> {r_info['bundle']}")
     elif a.cmd == "validate":
         try:
@@ -983,7 +1073,15 @@ def main(argv=None):
             try:
                 with open(a.expect_batch, encoding="utf-8-sig") as f:
                     expected = json.load(f)
-                applied = write_back(a.cstl_path, translations, expected_batch=expected, allow_tag_mismatch=a.allow_tag_mismatch)
+                applied = write_back(
+                    a.cstl_path,
+                    translations,
+                    expected_batch=expected,
+                    allow_tag_mismatch=a.allow_tag_mismatch,
+                    require_approval=a.require_approval,
+                    calibration=a.calibration,
+                    force=a.force,
+                )
             except (OSError, ValueError, KeyError, TypeError) as e:
                 ap.error(str(e))
             if applied < total:
@@ -994,7 +1092,17 @@ def main(argv=None):
         dups = duplicates(translations)
         if dups and not a.force:
             ap.error(f"duplicate line_num across inputs: {dups[:20]} (use --force to let the last one win)")
-        res = write_gated(a.cstl_path, translations, force=a.force, allow_tag_mismatch=a.allow_tag_mismatch)
+        try:
+            res = write_gated(
+                a.cstl_path,
+                translations,
+                force=a.force,
+                allow_tag_mismatch=a.allow_tag_mismatch,
+                require_approval=a.require_approval,
+                calibration=a.calibration,
+            )
+        except ValueError as e:
+            ap.error(str(e))
         _report_res(res, verb="applied")
         return 1 if res["rejected"] else 0
     elif a.cmd == "apply":

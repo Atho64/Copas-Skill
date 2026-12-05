@@ -207,10 +207,13 @@ def scan(
     if mode in ("terms", "all"):
         terms_hits: list[dict] = []
         for t in locked.get("terms", []):
+            if t.get("optional"):
+                continue
             src = str(t.get("src") or "").strip()
             dst = str(t.get("dst") or "").strip()
             if not src or t.get("keep_source") or not dst or dst.lower() == src.lower():
                 continue
+            dst_alts = [dst] + [str(a).strip() for a in (t.get("aliases") or []) if str(a).strip()]
             hits = []
             for ln in lines:
                 if not ln.get("is_translated"):
@@ -218,34 +221,68 @@ def scan(
                 msg = normalize_apo(ln.get("message") or "")
                 tmsg = normalize_apo(ln.get("trans_message") or "")
                 src_hit = (src in msg) if has_cjk(src) else (latin_boundary_search(src, msg, ignore_case=True) is not None)
-                dst_hit = (dst in tmsg) if has_cjk(dst) else (latin_boundary_search(dst, tmsg, ignore_case=True) is not None)
+                dst_hit = any(
+                    (d in tmsg) if has_cjk(d) else (latin_boundary_search(d, tmsg, ignore_case=True) is not None)
+                    for d in dst_alts
+                )
                 leak_hit = (src in tmsg) if has_cjk(src) else (latin_boundary_search(src, tmsg, ignore_case=True) is not None)
-                if src_hit and not dst_hit and leak_hit:
+                if src_hit and not dst_hit:
                     hits.append({
                         "line_num": ln.get("line_num"),
+                        "leaked_source": leak_hit,
                         "message": (ln.get("message") or "")[:60],
                         "trans_message": (ln.get("trans_message") or "")[:60],
                     })
             if hits:
-                terms_hits.append({"src": src, "dst": dst, "hits": hits[:5]})
+                terms_hits.append({"src": src, "dst": dst, "count": len(hits), "hits": hits[:8]})
         result["terms"] = terms_hits
 
     if mode in ("strays", "all"):
-        strays: list[dict] = []
+        # Distinguish genuine mid-sentence proper nouns from ordinary sentence-initial capitals
+        lower_vocab: set[str] = set()
+        mid_cap_vocab: Counter[str] = Counter()
+        init_cap_vocab: Counter[str] = Counter()
+        per_line_tokens: list[tuple[dict, set[str], list[tuple[str, bool]]]] = []
+
+        def _is_sentence_start(prefix: str) -> bool:
+            stripped = re.sub(r"[\s\"'“‘(\[「『*—\-]+$", "", prefix)
+            return (not stripped) or stripped[-1] in ".!?…:\n"
+
         for ln in lines:
             if not ln.get("is_translated"):
                 continue
             src = normalize_apo(_TAGS.sub("", ln.get("message") or ""))
             tmsg = normalize_apo(_TAGS.sub("", ln.get("trans_message") or ""))
             src_tokens = {w.lower() for w in re.findall(r"[A-Za-z]{2,}", src)}
-            stray_tokens = [
-                tok for tok in re.findall(r"[A-Za-z]{2,}", tmsg)
-                if tok.lower() not in src_tokens
-                and tok.lower() not in known
-                and tok.lower() not in _COMMON_WORDS
-                and len(tok) >= 3
-            ]
-            suspects = [t for t in stray_tokens if 2 <= len(t) <= 12 and t.istitle()]
+            line_toks: list[tuple[str, bool]] = []
+            for m in re.finditer(r"[A-Za-z][A-Za-z'’-]{2,}", tmsg):
+                raw_w = m.group()
+                w = raw_w[:-2] if raw_w.endswith("'s") else raw_w
+                if len(w) < 3:
+                    continue
+                if w.islower():
+                    lower_vocab.add(w)
+                elif w[0].isupper() and not w.isupper():
+                    is_init = _is_sentence_start(tmsg[:m.start()])
+                    line_toks.append((w, is_init))
+                    if is_init:
+                        init_cap_vocab[w] += 1
+                    else:
+                        mid_cap_vocab[w] += 1
+            per_line_tokens.append((ln, src_tokens, line_toks))
+
+        strays: list[dict] = []
+        for ln, src_tokens, line_toks in per_line_tokens:
+            tmsg = normalize_apo(_TAGS.sub("", ln.get("trans_message") or ""))
+            suspects: list[str] = []
+            for w, is_init in line_toks:
+                wl = w.lower()
+                if len(w) > 16 or wl in src_tokens or wl in known or wl in _COMMON_WORDS:
+                    continue
+                # Mid-sentence TitleCase is an immediate proper-noun suspect; sentence-initial only if never seen lowercase AND either seen mid-sentence elsewhere or repeated >= 3x
+                if (not is_init) or (wl not in lower_vocab and (mid_cap_vocab[w] >= 1 or init_cap_vocab[w] >= 3)):
+                    if w not in suspects:
+                        suspects.append(w)
             if suspects:
                 strays.append({"line_num": ln.get("line_num"), "strays": suspects[:5], "trans_message": tmsg[:80]})
         result["strays"] = strays

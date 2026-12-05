@@ -10,6 +10,7 @@ import collections
 import json
 import re
 
+from . import state
 from .cstl_io import ensure_cstl, load_cstl
 from .helpers import has_cjk, latin_boundary_search, normalize_apostrophes as N
 from .scan import _COMMON_WORDS, _proper_noun_vocab
@@ -34,12 +35,17 @@ def _glossary_index(locked: dict | None) -> dict[str, tuple[str, str, str]]:
     return gl
 
 
-def build(lines: list[dict], pending_rows: list[dict], locked: dict | None = None, title: str = "CATATAN_CERITA") -> str:
+def build(
+    lines: list[dict],
+    pending_rows: list[dict],
+    locked: dict | None = None,
+    title: str = "CATATAN_CERITA",
+    cstl_path: str | None = None,
+) -> str:
     done = [ln for ln in lines if not ln.get("_hidden") and ln.get("is_translated") and (ln.get("trans_message") or "").strip()]
     gl = _glossary_index(locked)
     vocab = _proper_noun_vocab(lines)
 
-    # 1. Speaker precedents
     pend_speakers = collections.Counter(str(r.get("name") or "").strip() for r in pending_rows if (r.get("name") or "").strip())
     spk_rows = []
     for spk, cnt in pend_speakers.most_common():
@@ -57,7 +63,6 @@ def build(lines: list[dict], pending_rows: list[dict], locked: dict | None = Non
             prec = "**NEW speaker**: settle before mass translation"
         spk_rows.append(f"| {spk} ({cnt}) | {prec} |")
 
-    # 2. Proper noun / recurring JP term precedents
     terms_cnt: collections.Counter[str] = collections.Counter()
     for r in pending_rows:
         msg = str(r.get("message") or r.get("source_text") or "")
@@ -103,6 +108,10 @@ def build(lines: list[dict], pending_rows: list[dict], locked: dict | None = Non
         "Confirmed translations and locked glossary entries govern all parallel batches.",
         "",
     ]
+    if cstl_path:
+        card_txt = state.card(cstl_path)
+        if card_txt:
+            out += [card_txt.rstrip(), ""]
     if spk_rows:
         out += ["## Speakers in pending groups", "", "| Speaker (pending hits) | Precedent / Glossary |", "|---|---|", *spk_rows, ""]
     out += ["## Terms & proper nouns in pending groups", "", "| Term (pending hits) | Precedent / Glossary |", "|---|---|", *(term_rows or ["| (none) | — |"]), ""]
@@ -129,7 +138,7 @@ def main(argv=None):
     if a.locked:
         with open(a.locked, encoding="utf-8-sig") as f:
             locked_data = json.load(f)
-    md = build(data.get("lines", []), pending_rows, locked_data, a.title)
+    md = build(data.get("lines", []), pending_rows, locked_data, a.title, cstl_path=a.cstl_path)
     if a.out:
         with open(a.out, "w", encoding="utf-8") as f:
             f.write(md)

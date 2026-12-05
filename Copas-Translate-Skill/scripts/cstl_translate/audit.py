@@ -21,6 +21,12 @@ HARD_KINDS = (
     "markup_order",
     "trailing_space",
 )
+LIMIT_KINDS = (
+    "line_too_long",
+    "too_many_lines",
+    "cp932_unencodable",
+    "cp932_byte_overflow",
+)
 _ENTITY = re.compile(r"&(?:amp|lt|gt|quot|apos|nbsp);")
 
 
@@ -32,6 +38,7 @@ def lint_line(
     token_exceptions: set[int] | frozenset[int] = frozenset(),
     rules=(),
     disable_empty: bool = False,
+    limits: dict | None = None,
 ) -> tuple[list[str], list[str]]:
     num = line.get("line_num")
     src = line.get("message") or ""
@@ -62,6 +69,24 @@ def lint_line(
     for name, rx, _ in rules:
         if rx.search(tgt_str):
             soft.append(f"rule:{name}")
+
+    if limits:
+        dest = hard if limits.get("hard") else soft
+        vis_lines = [langpair._TOKEN.sub("", seg) for seg in tgt_str.split("\n")]
+        max_chars = limits.get("max_line_chars")
+        if max_chars and any(len(seg) > int(max_chars) for seg in vis_lines):
+            dest.append("line_too_long")
+        max_lns = limits.get("max_lines_per_box")
+        if max_lns and len(vis_lines) > int(max_lns):
+            dest.append("too_many_lines")
+        max_b = limits.get("max_cp932_bytes")
+        if limits.get("cp932_safe") or max_b:
+            try:
+                enc = tgt_str.encode("cp932")
+                if max_b and len(enc) > int(max_b):
+                    dest.append("cp932_byte_overflow")
+            except UnicodeEncodeError:
+                dest.append("cp932_unencodable")
     return hard, soft
 
 
@@ -92,11 +117,19 @@ def lint_pair(
     )
 
 
-def audit_project(cstl_path: str, allow_tag_mismatch: bool = False, sample: int = 5) -> dict:
+def audit_project(
+    cstl_path: str,
+    allow_tag_mismatch: bool = False,
+    sample: int = 5,
+    limits_override: dict | None = None,
+) -> dict:
     data = cstl_io.ensure_cstl(cstl_io.load_cstl(cstl_path))
     d = state.load(cstl_path)
     exc = state.token_exceptions(d)
     rules = state.lint_rules(d)
+    eff_limits = state.limits(d)
+    if limits_override:
+        eff_limits.update({k: v for k, v in limits_override.items() if v is not None})
     sl = data.get("source_lang", "Japanese")
     tl = data.get("target_lang", "Indonesian")
     disable_empty = bool(data.get("disable_empty_line_validation"))
@@ -113,6 +146,7 @@ def audit_project(cstl_path: str, allow_tag_mismatch: bool = False, sample: int 
             token_exceptions=exc,
             rules=rules,
             disable_empty=disable_empty,
+            limits=eff_limits,
         )
         for c in hard + soft:
             row = out.setdefault(c, {"count": 0, "lines": [], "samples": []})
@@ -136,11 +170,25 @@ def main(argv=None):
     ap.add_argument("--out", help="Write full audit JSON report here")
     ap.add_argument("--json", action="store_true", help="Print full JSON report to stdout")
     ap.add_argument("--allow-tag-mismatch", action="store_true")
+    ap.add_argument("--max-line-chars", type=int, help="Override max visible chars per visual line")
+    ap.add_argument("--max-lines-per-box", type=int, help="Override max \\n-separated lines per entry")
+    ap.add_argument("--max-cp932-bytes", type=int, help="Override max CP932 byte length per entry")
+    ap.add_argument("--cp932-safe", action="store_true", help="Flag characters unencodable in CP932")
+    ap.add_argument("--hard-limits", action="store_true", help="Treat limit violations as hard errors (exit 1)")
     ap.add_argument("--samples", type=int, default=5)
     a = ap.parse_args(argv)
 
-    rep = audit_project(a.cstl_path, allow_tag_mismatch=a.allow_tag_mismatch, sample=a.samples)
-    hard = sum(v["count"] for k, v in rep.items() if k in HARD_KINDS)
+    ovr = {
+        "max_line_chars": a.max_line_chars,
+        "max_lines_per_box": a.max_lines_per_box,
+        "max_cp932_bytes": a.max_cp932_bytes,
+        "cp932_safe": True if a.cp932_safe else None,
+        "hard": True if a.hard_limits else None,
+    }
+    rep = audit_project(a.cstl_path, allow_tag_mismatch=a.allow_tag_mismatch, sample=a.samples, limits_override=ovr)
+    lim_hard = bool(a.hard_limits or state.limits(state.load(a.cstl_path)).get("hard"))
+    hard_set = set(HARD_KINDS) | (set(LIMIT_KINDS) if lim_hard else set())
+    hard = sum(v["count"] for k, v in rep.items() if k in hard_set)
     warn = sum(v["count"] for v in rep.values()) - hard
     if a.out:
         with open(a.out, "w", encoding="utf-8") as f:
