@@ -7,13 +7,14 @@ From packed game files to `id_input/*.json` (VNTP) — with the round-trip contr
 ```json
 [
   {"name": "ため子", "message": "今日はとても良い天気ですね。\n散歩に行きましょう。"},
-  {"name": null, "message": "空が青い。"}
+  {"message": "空が青い。"}
 ]
 ```
 
-- UTF-8, JSON array; `name` is a string or `null`; `message` is never empty.
+- UTF-8, JSON array; `"message"` is never empty.
+- Dialogue lines include `"name"` (string) or `"names"` (array of strings for multi-speaker lines, per VNTextPatch `JsonScript.cs`). Monologue/narration lines omit `"name"` (`NullValueHandling.Ignore` in VNTextPatch, matching `Copas-Translate-Skill` `export --format json`; `"name": null` is also tolerated on input).
 - Hard line breaks inside a message are `\n` (real newline in the JSON). How they map to engine bytes is decided at injection time (`--newline-hex`).
-- Choices/options are exported as regular messages (exporter may prefix them, e.g. `name: null`, and the engine page says how to recognize them).
+- Choices/options are exported as regular messages (no `"name"` field; exporter may prefix them, and the engine page says how to recognize them).
 - This is exactly the format Copas-Translate-Skill parses (`--type json`) and exports (`--format json`).
 
 ## Steps

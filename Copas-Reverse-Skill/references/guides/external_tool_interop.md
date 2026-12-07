@@ -4,10 +4,10 @@ Extraction can come from anywhere — this skill, another agent skill, or a stan
 
 ## Hand-off contract (the only requirement)
 
-Text must arrive as VNTP JSON: a UTF-8 array of `{"name": <string|null>, "message": <string>}` — one file per script, file names matching the original scripts.
+Text must arrive as VNTP JSON: a UTF-8 array of `{"message": <string>}` objects with optional `"name": <string>` (or `"names": [<string>, ...]`) on dialogue lines and `"name"` omitted on monologue/narration (`"name": null` is tolerated) — one file per script, file names matching the original scripts.
 
 ```json
-[{"name": "ため子", "message": "今日はとても良い天気ですね。"}, {"name": null, "message": "空が青い。"}]
+[{"name": "ため子", "message": "今日はとても良い天気ですね。"}, {"message": "空が青い。"}]
 ```
 
 Drop the files into `<Game>_extract/id_input/` (or point this skill at wherever they are), then continue at Phase 3 (sample injection test) or Phase 4 (full translation).

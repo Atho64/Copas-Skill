@@ -25,15 +25,26 @@ def _parse_json_entries(arr, file_name: str, start_line: int) -> list[dict]:
     for entry in arr:
         if not isinstance(entry, dict) or "message" not in entry:
             continue
-        out.append({
+        raw_name = entry.get("name")
+        used_names_arr = False
+        if raw_name is None and isinstance(entry.get("names"), list):
+            parts = [str(x).replace("\r\n", "\\n").replace("\n", "\\n").strip() for x in entry["names"] if x is not None and str(x).strip()]
+            name_val = " & ".join(parts) or None
+            used_names_arr = bool(parts)
+        else:
+            name_val = (None if raw_name is None else str(raw_name).replace("\r\n", "\\n").replace("\n", "\\n").strip()) or None
+        row = {
             "line_num": cur,
             "file": file_name,
-            "name": (None if entry.get("name") is None else str(entry["name"]).replace("\r\n", "\\n").replace("\n", "\\n").strip()) or None,
+            "name": name_val,
             "message": str(entry.get("message", "")).replace("\r\n", "\\n").replace("\n", "\\n"),
             "trans_name": None,
             "trans_message": None,
             "is_translated": False,
-        })
+        }
+        if used_names_arr:
+            row["_vntp_names_array"] = True
+        out.append(row)
         cur += 1
     return out
 

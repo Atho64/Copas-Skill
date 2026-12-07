@@ -124,13 +124,17 @@ def build_spec(carve_path: str, input_path: str, output_path: str | None,
 
     for i, (src, dst) in enumerate(zip(src_entries, out_entries), 1):
         matched_any = False
-        for kind, key in (("message", "message"), ("name", "name")):
-            if key == "name" and src.get("name") is None:
-                continue
-            src_text = src.get(key)
+        targets: list[tuple[str, str, str]] = [("message", src.get("message"), dst.get("message") if dst.get("message") is not None else src.get("message"))]
+        if src.get("name") is not None:
+            targets.append(("name", src.get("name"), dst.get("name") if dst.get("name") is not None else src.get("name")))
+        elif isinstance(src.get("names"), list):
+            dst_names = dst.get("names") if isinstance(dst.get("names"), list) else None
+            for idx, s_nm in enumerate(src["names"]):
+                d_nm = dst_names[idx] if (dst_names and idx < len(dst_names)) else (dst.get("name") if dst.get("name") is not None else s_nm)
+                targets.append(("name", s_nm, d_nm))
+        for kind, src_text, new_text in targets:
             if not isinstance(src_text, str) or not src_text.strip():
                 continue
-            new_text = (dst.get(key) if dst.get(key) is not None else src_text)
             ri = find_run(src_text)
             if ri is not None:
                 used.add(ri)
@@ -190,7 +194,8 @@ def build_spec(carve_path: str, input_path: str, output_path: str | None,
         "changed_lines": sum(
             1 for s, d in zip(src_entries, out_entries)
             if (d.get("message") or "") != (s.get("message") or "")
-            or (d.get("name") or "") != (s.get("name") or "")),
+            or (d.get("name") or "") != (s.get("name") or "")
+            or (d.get("names") or []) != (s.get("names") or [])),
     }
     print(json.dumps(summary, ensure_ascii=False, indent=2))
     if unmatched:

@@ -82,9 +82,17 @@ def export_json(cstl_path: str, out_dir: str) -> list[str]:
             # Message: prefer trans_message when translated
             raw_msg = (ln.get("trans_message") if is_t and ln.get("trans_message") is not None else ln.get("message", ""))
             msg = str(raw_msg).replace("\\n", "\n")
-            e: dict = {"message": msg}
+            e: dict = {}
             if name is not None:
-                e["name"] = name
+                if ln.get("_vntp_names_array"):
+                    parts = [p.strip() for p in re.split(r"\s*[&＆]\s*", name) if p.strip()]
+                    if len(parts) > 1:
+                        e["names"] = parts
+                    else:
+                        e["name"] = name
+                else:
+                    e["name"] = name
+            e["message"] = msg
             entries.append(e)
         # File name: normalize to .json
         base = os.path.basename(fname) or "output.json"

@@ -177,13 +177,30 @@ class CompatibilityTests(unittest.TestCase):
 
     def test_vntp_roundtrip_keeps_spaces_newlines_and_comma_names(self):
         path = self.root / "source.json"
-        source = [{"name": "Nino, Shin'ichirō", "message": "  一行\n二行。  "}]
+        source = [
+            {"name": "Nino, Shin'ichirō", "message": "  一行\n二行。  "},
+            {"message": "Monolog tanpa key name."},
+            {"name": None, "message": "Monolog legacy null."},
+            {"names": ["Nino", "Menoa"], "message": "Dialog berdua."},
+        ]
         path.write_text(json.dumps(source, ensure_ascii=False), encoding="utf-8")
         data = parse.parse_inputs(str(path))
         self.assertEqual(data["lines"][0]["message"], "  一行\\n二行。  ")
+        self.assertIsNone(data["lines"][1]["name"])
+        self.assertIsNone(data["lines"][2]["name"])
+        self.assertEqual(data["lines"][3]["name"], "Nino & Menoa")
         cstl_io.save_cstl(str(self.project), data)
         paths = export.export_json(str(self.project), str(self.root / "out"))
-        self.assertEqual(json.loads(Path(paths[0]).read_text(encoding="utf-8")), source)
+        exported = json.loads(Path(paths[0]).read_text(encoding="utf-8"))
+        self.assertEqual(exported, [
+            {"name": "Nino, Shin'ichirō", "message": "  一行\n二行。  "},
+            {"message": "Monolog tanpa key name."},
+            {"message": "Monolog legacy null."},
+            {"names": ["Nino", "Menoa"], "message": "Dialog berdua."},
+        ])
+        # Ensure "name" key is truly omitted on monologue entries
+        self.assertNotIn("name", exported[1])
+        self.assertNotIn("name", exported[2])
 
     def test_ampersand_speakers_remain_one_translation_row(self):
         for index, name in enumerate(("Nino & Menoa", "Nino&Menoa", "Nino, Menoa & Ichito", "ニノ＆メノア", "??? & ???")):

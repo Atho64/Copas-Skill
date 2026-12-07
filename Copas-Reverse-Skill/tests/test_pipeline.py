@@ -115,6 +115,16 @@ class TestCarve(PipelineTestBase):
                          "空が青いですね。".encode("cp932"))
 
 
+def _vntp_entries(rows):
+    out = []
+    for n, m in rows:
+        e = {"message": m}
+        if n is not None:
+            e = {"name": n, "message": m}
+        out.append(e)
+    return out
+
+
 class TestVntp(PipelineTestBase):
     def test_validate_flags_kana(self):
         f = self.tmp / "bad.json"
@@ -123,20 +133,37 @@ class TestVntp(PipelineTestBase):
         res = vntp.check_file(str(f))
         self.assertTrue(any("kana" in w for w in res["warnings"]))
 
+    def test_validate_omitted_name_legacy_null_and_names_array(self):
+        f = self.tmp / "vntp_variants.json"
+        f.write_text(json.dumps([
+            {"message": "Monolog kanonik tanpa key name."},
+            {"name": None, "message": "Monolog legacy dengan name null tetap diterima."},
+            {"name": "Tameko", "message": "Dialog satu pembicara."},
+            {"names": ["Tameko", "Mugi"], "message": "Dialog multi pembicara."},
+        ], ensure_ascii=False), encoding="utf-8")
+        res = vntp.check_file(str(f))
+        self.assertEqual(res["errors"], [])
+        self.assertEqual(res["warnings"], [])
+
+        bad = self.tmp / "bad_names.json"
+        bad.write_text(json.dumps([{"names": [123], "message": "Invalid names"}], ensure_ascii=False), encoding="utf-8")
+        bad_res = vntp.check_file(str(bad))
+        self.assertTrue(any("names" in err for err in bad_res["errors"]))
+
     def test_pair_reports_count_mismatch(self):
         d1 = self.tmp / "in"; d2 = self.tmp / "out"
         d1.mkdir(); d2.mkdir()
         a = d1 / "script.json"; b = d2 / "script.json"
-        a.write_text(json.dumps([{"name": None, "message": "x"}]), encoding="utf-8")
-        b.write_text(json.dumps([{"name": None, "message": "y"},
-                                 {"name": None, "message": "z"}]), encoding="utf-8")
+        a.write_text(json.dumps([{"message": "x"}]), encoding="utf-8")
+        b.write_text(json.dumps([{"message": "y"},
+                                 {"message": "z"}]), encoding="utf-8")
         rows, ok = vntp.pair_dirs(str(a), str(b))
         self.assertFalse(ok)
         self.assertEqual(rows[0]["status"], "COUNT MISMATCH")
 
     def test_pair_ok(self):
-        inp = [{"name": n, "message": m} for n, m in JP_LINES]
-        out = [{"name": n, "message": m} for n, m in ID_LINES]
+        inp = _vntp_entries(JP_LINES)
+        out = _vntp_entries(ID_LINES)
         (self.work / "id_input" / "script.json").write_text(
             json.dumps(inp, ensure_ascii=False), encoding="utf-8")
         (self.work / "id_output" / "script.json").write_text(
@@ -152,9 +179,9 @@ class TestPatchPipeline(PipelineTestBase):
         super().setUp()
         self.inp = self.work / "id_input" / "script.json"
         self.out = self.work / "id_output" / "script.json"
-        self.inp.write_text(json.dumps([{"name": n, "message": m} for n, m in JP_LINES],
+        self.inp.write_text(json.dumps(_vntp_entries(JP_LINES),
                                        ensure_ascii=False), encoding="utf-8")
-        self.out.write_text(json.dumps([{"name": n, "message": m} for n, m in ID_LINES],
+        self.out.write_text(json.dumps(_vntp_entries(ID_LINES),
                                        ensure_ascii=False), encoding="utf-8")
 
     def _spec(self, out_name="patch_script.json"):
@@ -210,7 +237,7 @@ class TestPatchPipeline(PipelineTestBase):
 
     def test_overflow_is_refused(self):
         (self.work / "id_output" / "script.json").write_text(
-            json.dumps([{"name": n, "message": "x" * 500} for n, m in JP_LINES],
+            json.dumps(_vntp_entries([(n, "x" * 500) for n, m in JP_LINES]),
                        ensure_ascii=False), encoding="utf-8")
         spec, _, _ = self._spec("patch_overflow.json")
         patched = self.tmp / "patched" / "overflow.bin"

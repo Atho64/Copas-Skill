@@ -1,8 +1,11 @@
 """Validation for the id_input / id_output VNTP JSON hand-off format.
 
 VNTP JSON = a UTF-8 (BOM tolerated) file containing a JSON array of
-`{"name": <string|null>, "message": <string>}` objects — the same shape the
-cstl-translate skill parses (`parse --type json`) and exports (`--format json`).
+`{"message": <string>}` objects with optional `"name": <string>` (or
+`"names": [<string>, ...]`) for dialogue — `"name"` is omitted on
+monologue/narration lines (`"name": null` is tolerated on read), matching
+VNTextPatch (`JsonScript.cs`) and cstl-translate (`parse --type json` /
+`export --format json`).
 
 Usage:
     python -m copas_reverse.vntp validate <file-or-dir> [--against <input>] [--report out.md]
@@ -61,6 +64,11 @@ def check_file(path: str, against: str | None = None) -> dict:
         name = e.get("name")
         if name is not None and not isinstance(name, str):
             res["errors"].append(f"entry {i}: name must be a string or null")
+        names = e.get("names")
+        if names is not None and (not isinstance(names, list) or not all(isinstance(x, str) for x in names)):
+            res["errors"].append(f"entry {i}: names must be an array of strings")
+        if name is not None and names is not None:
+            res["warnings"].append(f"entry {i}: both 'name' and 'names' present")
         for tok in TOKEN_RE.findall(msg):
             tokens_out[tok] = tokens_out.get(tok, 0) + 1
         if KANA_RE.search(msg):

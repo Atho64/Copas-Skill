@@ -52,7 +52,7 @@ Create `<Game>_extract/` **next to the game folder** (never inside it):
 ```
 <Game>_extract/
 ├── original/     # pristine copies of every game file we will modify
-├── id_input/     # extracted source text as VNTP JSON  [{"name": ..., "message": ...}]
+├── id_input/     # extracted source text as VNTP JSON  [{"name": ..., "message": ...}, {"message": ...}]
 ├── id_output/    # translated JSONs, same file names — this is what gets backfilled
 ├── metadata/     # detection report, carve dumps, patch specs
 └── reports/      # QA / verification reports
@@ -63,7 +63,7 @@ Rules:
 - Only scripts that actually contain dialogue get exported.
 - Never overwrite an existing file in `id_input/`/`id_output/` — regenerate into a fresh folder instead.
 - Backfill pairs files by name: `id_input/X.json` ↔ `id_output/X.json`. Line counts must match exactly.
-- VNTP JSON = UTF-8 array of `{"name": <string|null>, "message": <string>}` — the same format Copas-Translate-Skill parses and exports.
+- VNTP JSON = UTF-8 array of `{"message": <string>}` objects with optional `"name": <string>` (or `"names": [<string>, ...]`) on dialogue lines — omit `"name"` on monologue/narration lines (`"name": null` is tolerated on input). Matches VNTextPatch (`JsonScript.cs`) and `Copas-Translate-Skill` (`parse` / `export --format json`).
 
 ---
 
