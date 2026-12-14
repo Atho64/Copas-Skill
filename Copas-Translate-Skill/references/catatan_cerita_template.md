@@ -52,6 +52,9 @@ Settle with the user before translation and lock via `state approve --policy KEY
 | Narrative tense (`ja-en`) | Past / Present | | |
 | Peer pronoun baseline (`ja-id` / `en-id`) | `aku/kamu` / `aku/kau` / drop when natural | | |
 | SFX & vocal fillers (`ja-id` / `en-id`) | Native Indonesian (`emm/hiks/deg/cih`) / Italicized SFX | | |
+| Cultural/deity register (`ja-id` / `en-id`) | Neutral setting-faithful; prefer `"dewa"` / `"para dewa"` (default) / Monotheistic `"Tuhan"` | | |
+| Em dash & diacritics | Minimize `—` & plain ASCII Latin without diacritics (default) / Custom | | |
+| Ruby / furigana (`ja-id` / `ja-en`) | Strip phonetic furigana; keep explanatory/ateji ruby in engine syntax (default) / Strip all | | |
 
 ## 7. Open Ambiguities & Questions for User Ruling
 - `<Example: Prefer 'aku/kamu' or 'aku/kau' for Mugi <-> Protagonist casual banter?>`

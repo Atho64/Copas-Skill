@@ -20,7 +20,7 @@ from pathlib import Path
 SCRIPTS = str(Path(__file__).resolve().parent.parent / "scripts")
 sys.path.insert(0, SCRIPTS)
 
-from copas_reverse import carve, detect, patch, vntp  # noqa: E402
+from copas_reverse import carve, detect, patch, ruby, vntp  # noqa: E402
 
 JP_LINES = [
     ("ため子", "今日はとても良い天気ですね。\n散歩に行きましょう。"),
@@ -258,6 +258,89 @@ class TestPatchPipeline(PipelineTestBase):
             self._capture(patch.main, ["apply", "--spec", str(spec),
                           "--src", str(stale),
                           "--out", str(self.tmp / "patched" / "stale_out.bin")])
+
+
+class TestUniversalRuby(PipelineTestBase):
+    def test_all_engine_ruby_round_trips(self):
+        cases = [
+            ("advhd", "Dia {強敵:とも}ku {0:d}.", "Dia <ruby>強敵<rt>とも</rt></ruby>ku {0:d}.",
+             "Dia <ruby>rival<rt>sahabat</rt></ruby>ku {0:d}.", "Dia {rival:sahabat}ku {0:d}."),
+            ("artemis_lua", '...[ruby text="とも"]強敵[/ruby]...', '...<ruby>強敵<rt>とも</rt></ruby>...',
+             '...<ruby>rival<rt>sahabat</rt></ruby>...', '...[ruby text="sahabat"]rival[/ruby]...'),
+            ("bgi", "...<Rとも>強敵</R>...", "...<ruby>強敵<rt>とも</rt></ruby>...",
+             "...<ruby>rival<rt>sahabat</rt></ruby>...", "...<Rsahabat>rival</R>..."),
+            ("catsystem2", "... [強敵/とも] ...", "... <ruby>強敵<rt>とも</rt></ruby> ...",
+             "... <ruby>rival<rt>sahabat</rt></ruby> ...", "... [rival/sahabat] ..."),
+            ("circus", "... ｛とも／強敵｝ ...", "... <ruby>強敵<rt>とも</rt></ruby> ...",
+             "... <ruby>rival<rt>sahabat</rt></ruby> ...", "... ｛sahabat／rival｝ ..."),
+            ("kirikiri_scn", "... [とも, 2]強敵 ...", "... <ruby>強敵<rt>とも</rt></ruby> ...",
+             "... <ruby>rival<rt>sahabat</rt></ruby> ...", "... [sahabat, 5]rival ..."),
+            ("kirikiri_ks", '...[ruby text="とも"]敵[l][r]', '...<ruby>敵<rt>とも</rt></ruby>[l][r]',
+             '...<ruby>musuh<rt>sahabat</rt></ruby>[l][r]', '...[ruby text="sahabat"]musuh[l][r]'),
+            ("hibiki", "...[強敵'とも]...", "...<ruby>強敵<rt>とも</rt></ruby>...",
+             "...<ruby>rival<rt>sahabat</rt></ruby>...", "...[rival'sahabat]..."),
+            ("nexas", "... @r強敵@とも@ ...", "... <ruby>強敵<rt>とも</rt></ruby> ...",
+             "... <ruby>rival<rt>sahabat</rt></ruby> ...", "... @rrival@sahabat@ ..."),
+            ("renpy", "...{rb}強敵{/rb}{rt}とも{/rt}...", "...<ruby>強敵<rt>とも</rt></ruby>...",
+             "...<ruby>rival<rt>sahabat</rt></ruby>...", "...{rb}rival{/rb}{rt}sahabat{/rt}..."),
+            ("luca", "...$[強敵$/とも$]...", "...<ruby>強敵<rt>とも</rt></ruby>...",
+             "...<ruby>rival<rt>sahabat</rt></ruby>...", "...$[rival$/sahabat$]..."),
+            ("rpgmaker", r"...\r[強敵,とも]...", "...<ruby>強敵<rt>とも</rt></ruby>...",
+             "...<ruby>rival<rt>sahabat</rt></ruby>...", r"...\r[rival,sahabat]..."),
+            ("aozora", "...｜強敵《とも》...", "...<ruby>強敵<rt>とも</rt></ruby>...",
+             "...<ruby>rival<rt>sahabat</rt></ruby>...", "...｜rival《sahabat》..."),
+            ("siglus_ssu", 'ruby("フォーチュンワールド")幸せな世界ruby', '<ruby>幸せな世界<rt>フォーチュンワールド</rt></ruby>',
+             '<ruby>dunia bahagia<rt>Fortune World</rt></ruby>', 'ruby("Fortune World")dunia bahagiaruby'),
+        ]
+        for eng, raw_jp, norm_jp, trans_id, back_eng in cases:
+            with self.subTest(engine=eng):
+                self.assertEqual(ruby.normalize_text(raw_jp, eng), norm_jp)
+                self.assertEqual(ruby.denormalize_text(trans_id, eng), back_eng)
+
+    def test_artemis_ast_structured_ruby_nodes(self):
+        nodes = ["... ", {"tag": "txruby", "text": "とも"}, "強敵", {"tag": "/ruby"}, " ..."]
+        canon = ruby.join_artemis_ast(nodes)
+        self.assertEqual(canon, "... <ruby>強敵<rt>とも</rt></ruby> ...")
+        rebuilt = ruby.split_artemis_ast("... <ruby>rival<rt>sahabat</rt></ruby> ...")
+        self.assertEqual(rebuilt, ["... ", {"tag": "txruby", "text": "sahabat"}, "rival", {"tag": "/ruby"}, " ..."])
+
+    def test_vntp_cli_normalize_validate_and_denormalize(self):
+        raw_dir = self.work / "id_input_raw"
+        norm_dir = self.work / "id_input"
+        out_dir = self.work / "id_output"
+        eng_dir = self.work / "id_output_engine"
+        raw_dir.mkdir(parents=True, exist_ok=True)
+        (raw_dir / "ch1.json").write_text(
+            json.dumps([
+                {"name": "麦", "message": "｛きし／騎士｝と｛とも／強敵｝。"},
+            ], ensure_ascii=False),
+            encoding="utf-8",
+        )
+        self.assertEqual(ruby.main(["normalize", str(raw_dir), "--engine", "circus", "--out", str(norm_dir)]), 0)
+        norm_rows = vntp.load_vntp(str(norm_dir / "ch1.json"))
+        self.assertEqual(norm_rows[0]["message"], "<ruby>騎士<rt>きし</rt></ruby>と<ruby>強敵<rt>とも</rt></ruby>。")
+
+        # Strip phonetic furigana (騎士), keep explanatory ruby (強敵 -> rival/sahabat)
+        (out_dir / "ch1.json").write_text(
+            json.dumps([
+                {"name": "Mugi", "message": "Ksatria dan <ruby>rival<rt>sahabat</rt></ruby>."},
+            ], ensure_ascii=False),
+            encoding="utf-8",
+        )
+        res = vntp.check_file(str(out_dir / "ch1.json"), against=str(norm_dir / "ch1.json"))
+        self.assertEqual(res["errors"], [])
+        self.assertEqual(res["warnings"], [])
+
+        # Unbalanced ruby tag must fail validation
+        bad_file = out_dir / "bad.json"
+        bad_file.write_text(json.dumps([{"message": "Dia <ruby>rival<rt>sahabat</ruby>."}], ensure_ascii=False), encoding="utf-8")
+        bad_res = vntp.check_file(str(bad_file))
+        self.assertTrue(any("unbalanced ruby" in e for e in bad_res["errors"]))
+
+        # Denormalize back to Circus engine format
+        self.assertEqual(ruby.main(["denormalize", str(out_dir / "ch1.json"), "--engine", "circus", "--out", str(eng_dir / "ch1.json")]), 0)
+        eng_rows = vntp.load_vntp(str(eng_dir / "ch1.json"))
+        self.assertEqual(eng_rows[0]["message"], "Ksatria dan ｛sahabat／rival｝.")
 
 
 if __name__ == "__main__":

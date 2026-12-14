@@ -88,6 +88,7 @@ Follow `references/guides/extraction_playbook.md`. Summary:
 1. Unpack the archive / decode the script (engine page lists the tool or algorithm). Unpack **to a scratch dir**, not over the original.
 2. Locate scenario scripts (largest files, character-encoding hit rate, dialogue-like strings).
 3. Export dialogue **semantically** (name / message / choices) into `id_input/*.json`.
+   - If the engine uses ruby/furigana, normalize into the universal `<ruby>Teks<rt>Ruby</rt></ruby>` format (`$PFX -m copas_reverse.ruby normalize ... --engine <eng>`), and denormalize kept explanatory ruby back on Phase 5 backfill (`copas_reverse.ruby denormalize`). See `references/guides/ruby_normalization.md`.
    - Generic fallback for unknown flat text: `$PFX -m copas_reverse.carve file <bin> --encoding cp932 --require-cjk --out metadata/carve_<name>.json`, then convert runs to VNTP JSON by hand.
 4. **Round-trip test**: for fixed-slot injection, build a patch spec from untranslated `id_input` and require byte-identical output. For a structure-aware rebuild, also compare decoded commands, labels, indices, and untranslated text; explain recompression changes when archive byte equality is not the writer's contract. Resolve text/structure loss before translating.
 5. Deliver a summary table and suggest the sample injection test.

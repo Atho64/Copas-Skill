@@ -8,9 +8,9 @@ Placeholders: `{PROJECT}` project name, `{WORK}` work dir, `{CT_SKILL}` skill di
 
 > Native **{TARGET_LANG}** copyeditor for group `{N}` (`{RANGE}`, `{COUNT}` lines) of `{PROJECT}`. **Do NOT read source text.** Flag every spot where a native reader stumbles or senses translationese/voice drift (**favor recall**).
 >
-> 1. Read `{CT_SKILL}/references/review_taxonomy.md` (B, C, 15-point checklist), `{CT_SKILL}/references/language_pairs.md#{PAIR}`, `{REV}/EXAMPLES.md` (if present), and `{WORK}/POLISH_REDLINES.md` (if present — never flag redlines).
+> 1. Read `{CT_SKILL}/references/review_taxonomy.md` (B, C, 20-point checklist), `{CT_SKILL}/references/antislop_prose.md`, `{CT_SKILL}/references/language_pairs.md#{PAIR}`, `{REV}/EXAMPLES.md` (if present), and `{WORK}/POLISH_REDLINES.md` (if present — never flag redlines).
 > 2. Read `{REV}/groups/blind_{N}.json` (`context` + `lines` `{line_num, file, trans_name, trans_message}`).
-> 3. Flag lines needing two reads, awkward pronoun/register shifts, `telah/adalah/yang`/passive bloat, stiff dialogue, obscure/bookish words, or leftover English SFX.
+> 3. Flag lines needing two reads, awkward pronoun/register shifts, `telah/adalah/yang`/passive bloat, stiff dialogue, obscure/bookish words, leftover English SFX, em-dash (`—`) overuse, unnecessary diacritics (`é/è/ā/ō/ū`), excessive local wisdom / religious God names where neutral wording or `"dewa"` fits, or AI-slop clusters (`bukan sekadar X melainkan Y`, melodramatic tack-ons, fake staccato, synonym cycling). Preserve genuine character voice.
 > 4. Write UTF-8 JSONL to `{REV}/flags_{N}.jsonl`:
 >    `{"id":"{N}-b001","line_num":610,"quote":"exact substring from trans_message or trans_name","why":"brief reason","severity":2}` (`3`=broken, `2`=stiff, `1`=minor).
 >
@@ -22,7 +22,7 @@ Placeholders: `{PROJECT}` project name, `{WORK}` work dir, `{CT_SKILL}` skill di
 
 > Adversarial reviewer for `{PROJECT}` ({PAIR}), group `{N}` (`{RANGE}`, `{COUNT}` lines). Find real defects and propose minimal fixes (**favor recall**; never edit `.copas` directly).
 >
-> 1. Read: `{CT_SKILL}/references/review_taxonomy.md` (A–E; E forbidden), `{CT_SKILL}/references/language_pairs.md#{PAIR}`, `{REV}/rules_{N}.json`, `{WORK}/STYLE_GUIDE.md` & `{WORK}/POLISH_REDLINES.md` (if present), `{CTX}` (read-only), `{REV}/hints_{N}.json` (check ALL flags including sev 1 against source), and `{SRC}`.
+> 1. Read: `{CT_SKILL}/references/review_taxonomy.md` (A–E; E forbidden), `{CT_SKILL}/references/antislop_prose.md`, `{CT_SKILL}/references/language_pairs.md#{PAIR}`, `{REV}/rules_{N}.json`, `{WORK}/STYLE_GUIDE.md` & `{WORK}/POLISH_REDLINES.md` (if present), `{CTX}` (read-only), `{REV}/hints_{N}.json` (check ALL flags including sev 1 against source), and `{SRC}`.
 > 2. Report:
 >    - **A**: wrong who-to-whom, flipped negation/question, modality error, dropped clause, wrong pronoun/addressee, leaked future fact, mistranslated idiom.
 >    - **B**: broken grammar/collocation, leaked kana/kanji/JP punctuation, leftover English SFX.

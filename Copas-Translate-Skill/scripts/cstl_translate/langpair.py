@@ -5,6 +5,8 @@ from __future__ import annotations
 
 import re
 
+from . import integrity
+
 ALIASES = {
     "ja": {"japanese", "jepang", "bahasa jepang", "日本語", "ja", "jp", "jpn", "ja-jp"},
     "id": {"indonesian", "indonesia", "bahasa indonesia", "id", "ind", "id-id", "in"},
@@ -54,6 +56,21 @@ ID_ENGLISH_SFX = re.compile(
 )
 
 _TOKEN = re.compile(r"<[^<>\r\n]*>|\{[^{}\r\n]+\}|%[-+#0-9.]*[A-Za-z%]|\\[A-Za-z]+(?:\[[^\]\r\n]*\])?|\\.")
+EM_DASH = re.compile(r"—| -- ")
+CURLY_QUOTE = re.compile(r"[\u2018\u2019\u201c\u201d]")
+DIACRITIC = re.compile(r"[\u00c0-\u00d6\u00d8-\u00f6\u00f8-\u024f\u1e00-\u1eff\u0300-\u036f]")
+ID_LOCAL_RELIGIOUS = re.compile(
+    r"\b(?:astag+h?firullah|alhamdulillah|masya\s*allah|insya\s*allah|subhanallah|"
+    r"wallahi|bismillah|ya\s+allah|allah|gusti(?:\s+allah)?|tuhan\s+yang\s+maha\s+\w+|amit[\s-]+amit)\b",
+    re.I,
+)
+ID_DEITY_TUHAN = re.compile(r"\btuhan\b", re.I)
+ID_YANG_MANA = re.compile(r"\byang\s+mana\b", re.I)
+ID_YANG_MANA_Q = re.compile(r"\byang\s+mana\b[^.!?]*\?", re.I)
+ID_CONTRAST_SLOP = re.compile(
+    r"\bbukan\s+(?:sekadar|sekedar|hanya)\b|\b(?:ini|itu)\s+bukan\s+soal\b|\bpertanyaannya\s+bukan\b",
+    re.I,
+)
 
 
 def lang_code(name) -> str:
@@ -93,13 +110,25 @@ def soft_checks(src: str, tgt: str, source_lang, target_lang) -> list[str]:
     vs, vt = visible(s), visible(t)
     if sc != tc and len(vs) >= 6 and vs == vt and re.search(r"[A-Za-z\u3040-\u30ff\u3400-\u9fff]", vs):
         out.append("identical_untranslated")
+    clean_t = _TOKEN.sub(" ", t)
     if tc in LATIN_TARGETS:
         if sc == "ja" and KANA.search(t):
             out.append("kana_residue")
         if sc in ("ja", "zh") and KANJI.search(t):
             out.append("kanji_residue")
-        if JP_PUNCT.search(t):
+        jp_check_t = t
+        if integrity.RUBY_ANGLE.search(s):
+            jp_check_t = integrity.RUBY_ANGLE.sub("", jp_check_t)
+        if JP_PUNCT.search(jp_check_t):
             out.append("jp_punct")
+        if integrity.has_ruby_markup(t):
+            out.append("ruby_kept")
+        if EM_DASH.search(clean_t):
+            out.append("em_dash")
+        if CURLY_QUOTE.search(clean_t):
+            out.append("curly_quote")
+        if DIACRITIC.search(clean_t):
+            out.append("diacritic")
         if re.search(r"\s+[,!?;:](?!\d)|\s+\.(?!\.)", t):
             out.append("space_before_punct")
         if re.search(r"\S {2,}\S", t) and not re.search(r"\S {2,}\S", s):
@@ -114,8 +143,16 @@ def soft_checks(src: str, tgt: str, source_lang, target_lang) -> list[str]:
             out.append("register_mix")
         if sc == "en" and len(words & ENGLISH_FUNCTION) >= 3:
             out.append("english_residue")
-        if ID_ENGLISH_SFX.search(_TOKEN.sub(" ", t)):
+        if ID_ENGLISH_SFX.search(clean_t):
             out.append("english_sfx_residue")
+        if ID_LOCAL_RELIGIOUS.search(clean_t):
+            out.append("local_religious_idiom")
+        if ID_DEITY_TUHAN.search(clean_t):
+            out.append("deity_tuhan")
+        if ID_YANG_MANA.search(clean_t) and not ID_YANG_MANA_Q.search(clean_t):
+            out.append("yang_mana_calque")
+        if ID_CONTRAST_SLOP.search(clean_t):
+            out.append("contrast_slop")
     ratio = LENGTH_RATIO.get(key)
     if ratio and len(vs) >= ratio[0] and vt:
         r = len(vt) / max(1, len(vs))

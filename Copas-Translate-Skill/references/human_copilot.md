@@ -4,16 +4,23 @@ Mode H keeps the user involved at chapter boundaries, tricky lines, key scenes, 
 
 ## 1. Wave and chapter checkpoints (`copilot checkpoint`)
 
-Translate one wave or chapter (~1,000-2,500 lines), write it back, and build a checkpoint summary:
+Translate one wave or chapter (~1,000-2,500 lines) in its own wave directory (`work/par_w1`, `work/par_w2`, ...), validate and write it back, and build a checkpoint summary **before** running `glossary merge-newterms --apply --inject`:
 
 ```bash
-<PFX> -m cstl_translate.copilot checkpoint work/project.copas --par-dir work/par --range 1-1500 --out work/WAVE_1.md
+<PFX> -m cstl_translate.copilot checkpoint work/project.copas --par-dir work/par_w1 --range 1-1500 --out work/WAVE_1.md
 ```
 `WAVE_1.md` lists:
 1. Translation progress, `human_locked` count, and `audit` counts.
-2. New terms from `newterms_*.txt` (flagging cross-worker conflicts) for `state settle` or `glossary merge-newterms`.
+2. New terms from `newterms_*.txt` (flagging cross-worker `[CONFLICT]` items) for user review before locking them into `glossary.locked.json`.
 3. Uncertain or wordplay lines (also compiling `HUMAN_QUESTIONS.md`).
 4. Sample translated lines across speakers in that range before starting the next wave.
+
+After the user confirms or adjusts the wave's new terms and answers `HUMAN_QUESTIONS.md`, apply both before starting the next wave:
+
+```bash
+<PFX> -m cstl_translate.glossary merge-newterms --locked work/glossary.locked.json work/par_w1/newterms_*.txt --apply --inject work/project.copas
+<PFX> -m cstl_translate.copilot resolve work/project.copas work/HUMAN_QUESTIONS.md
+```
 
 ## 2. Wordplay, lyric, and nuance triage (`questions` -> `resolve`)
 

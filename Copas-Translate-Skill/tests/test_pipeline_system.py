@@ -98,11 +98,93 @@ class PipelineSystemTests(unittest.TestCase):
         self.assertNotIn("english_sfx_residue", langpair.soft_checks("ふん。", "Cih, uhuk! Hah...", "Japanese", "Indonesian"))
         self.assertNotIn("english_sfx_residue", langpair.soft_checks("<i>", "<cough>Halo {uhh} dunia.", "Japanese", "Indonesian"))
 
+        # Em-dash, diacritic, local religious idiom, and deity_tuhan soft checks
+        self.assertIn("em_dash", langpair.soft_checks("待って。", "Tunggu — sebentar.", "Japanese", "Indonesian"))
+        self.assertIn("em_dash", langpair.soft_checks("待って。", "Tunggu -- sebentar.", "Japanese", "Indonesian"))
+        self.assertNotIn("em_dash", langpair.soft_checks("待って。", "Tunggu... sebentar, ya.", "Japanese", "Indonesian"))
+        self.assertIn("diacritic", langpair.soft_checks("カフェ。", "Kafé di Tōkyō.", "Japanese", "Indonesian"))
+        self.assertNotIn("diacritic", langpair.soft_checks("カフェ。", "Kafe di Tokyo 2×3.", "Japanese", "Indonesian"))
+        self.assertIn("local_religious_idiom", langpair.soft_checks("助かった。", "Alhamdulillah, akhirnya selamat!", "Japanese", "Indonesian"))
+        self.assertIn("local_religious_idiom", langpair.soft_checks("まさか！", "Astaghfirullah, tidak mungkin!", "Japanese", "Indonesian"))
+        self.assertIn("deity_tuhan", langpair.soft_checks("神様！", "Ya Tuhan, tolong aku!", "Japanese", "Indonesian"))
+        self.assertNotIn("local_religious_idiom", langpair.soft_checks("神様！", "Para dewa, tolong aku! Syukurlah.", "Japanese", "Indonesian"))
+        self.assertNotIn("deity_tuhan", langpair.soft_checks("神様！", "Para dewa, tolong aku! Astaga.", "Japanese", "Indonesian"))
+        # Curly quotes, yang mana calque (not real questions), and contrast framing soft checks
+        self.assertIn("curly_quote", langpair.soft_checks("「待って」", "“Tunggu”", "Japanese", "Indonesian"))
+        self.assertNotIn("curly_quote", langpair.soft_checks("「待って」", '"Tunggu"', "Japanese", "Indonesian"))
+        self.assertIn("yang_mana_calque", langpair.soft_checks("それは問題だ。", "Itu hal yang mana membuat kami ragu.", "Japanese", "Indonesian"))
+        self.assertNotIn("yang_mana_calque", langpair.soft_checks("どれを選ぶ？", "Yang mana yang kamu pilih?", "Japanese", "Indonesian"))
+        self.assertIn("contrast_slop", langpair.soft_checks("暗い部屋だ。", "Ruangan itu bukan sekadar gelap, melainkan sunyi.", "Japanese", "Indonesian"))
+        self.assertIn("contrast_slop", langpair.soft_checks("誇りの問題だ。", "Ini bukan soal menang, melainkan harga diri.", "Japanese", "Indonesian"))
+        self.assertNotIn("contrast_slop", langpair.soft_checks("暗い部屋だ。", "Ruangan itu gelap dan sunyi.", "Japanese", "Indonesian"))
+
+        # Ruby / furigana detection, integrity, soft_checks, and explore scan
+        from cstl_translate import explore, integrity
+
+        self.assertIn("html_ruby", integrity.detect_ruby_formats("<ruby>騎士<rt>きし</rt></ruby>"))
+        self.assertIn("html_ruby", integrity.detect_ruby_formats('<r text="きし">騎士</r>'))
+        self.assertIn("bracket_ruby", integrity.detect_ruby_formats('[ruby text="きし"]騎士'))
+        self.assertEqual(integrity.detect_ruby_formats("一行目[r]二行目"), [])  # bare KAG [r] is line break, not ruby
+        self.assertIn("brace_ruby", integrity.detect_ruby_formats("{rb}騎士{/rb}{rt}きし{/rt}"))
+        self.assertIn("brace_ruby", integrity.detect_ruby_formats("{騎士/きし}"))
+        self.assertEqual(integrity.detect_ruby_formats("Halo {hero}, skor {0:d} ({val:.2f})"), [])
+        self.assertIn("backslash_ruby", integrity.detect_ruby_formats(r"\r[騎士,きし]"))
+        self.assertEqual(integrity.detect_ruby_formats(r"\c[1]Teks"), [])
+        self.assertIn("luca_ruby", integrity.detect_ruby_formats("$[騎士$/きし$]"))
+        self.assertIn("aozora_angle_ruby", integrity.detect_ruby_formats("｜強敵《とも》"))
+        self.assertIn("call_ruby", integrity.detect_ruby_formats("@r(騎士,きし)"))
+        # Additional raw engine formats (BGI, Circus, Kirikiri .scn, Hibiki, NeXAS)
+        self.assertIn("html_ruby", integrity.detect_ruby_formats("<Rとも>強敵</R>"))
+        self.assertIn("circus_ruby", integrity.detect_ruby_formats("｛とも／強敵｝"))
+        self.assertIn("bracket_ruby", integrity.detect_ruby_formats("[とも, 2]強敵"))
+        self.assertIn("bracket_ruby", integrity.detect_ruby_formats("[強敵'とも]"))
+        self.assertIn("nexas_ruby", integrity.detect_ruby_formats("@r強敵@とも@"))
+        self.assertIn("siglus_ssu_ruby", integrity.detect_ruby_formats('ruby("フォーチュンワールド")幸せな世界ruby'))
+        self.assertEqual(integrity.message_issues("<Rきし>騎士</R>が来た。", "Ksatria itu datang."), [])
+        self.assertEqual(integrity.message_issues("<Rとも>強敵</R>だ。", "<Rsahabat>rival</R>."), [])
+
+        # Phonetic furigana stripped -> passes integrity cleanly
+        self.assertEqual(integrity.message_issues("<i><ruby>騎士<rt>きし</rt></ruby></i>が来た。", "<i>Ksatria</i> itu datang."), [])
+        self.assertEqual(integrity.message_issues("{騎士/きし}が来た。", "Ksatria itu datang."), [])
+        self.assertEqual(integrity.message_issues(r"\r[騎士,きし]が来た。", "Ksatria itu datang."), [])
+        # Explanatory ruby kept & translated in source engine syntax -> passes
+        self.assertEqual(integrity.message_issues("<ruby>強敵<rt>とも</rt></ruby>だ。", "<ruby>Rival<rt>sahabat</rt></ruby>."), [])
+        self.assertEqual(integrity.message_issues("{強敵/とも}だ。", "{rival/sahabat}."), [])
+        self.assertEqual(integrity.message_issues(r"\r[強敵,とも]だ。", r"\r[rival,sahabat]."), [])
+        # Unbalanced ruby tag fails; non-ruby tags/placeholders still strictly enforced; invented ruby fails
+        self.assertTrue(any(i["kind"] == "ruby_unbalanced" for i in integrity.message_issues("<ruby>強敵<rt>とも</rt></ruby>だ。", "<ruby>Rival<rt>sahabat</ruby>.")))
+        self.assertTrue(any(i["kind"] == "structural_tokens" for i in integrity.message_issues("<ruby>騎士<rt>きし</rt></ruby>{0:d}", "Ksatria")))
+        self.assertTrue(any(i["kind"] == "structural_tokens" for i in integrity.message_issues("こんにちは。", "<ruby>Halo<rt>hai</rt></ruby>.")))
+
+        # Aozora explanatory ruby in target does not trigger jp_punct when source had Aozora ruby, and flags ruby_kept
+        sc_kept = langpair.soft_checks("｜地球《ほし》を守る。", "Melindungi ｜Bumi《planet》.", "Japanese", "Indonesian")
+        self.assertNotIn("jp_punct", sc_kept)
+        self.assertIn("ruby_kept", sc_kept)
+        self.assertNotIn("ruby_kept", langpair.soft_checks("｜騎士《きし》だ。", "Dia ksatria.", "Japanese", "Indonesian"))
+
+        # explore scan reports detected ruby profile
+        self._save_sample_project(lines=[
+            {"line_num": 1, "file": "ch1.json", "name": "麦", "message": "｜強敵《とも》と戦う。", "is_translated": False},
+            {"line_num": 2, "file": "ch1.json", "name": None, "message": "<ruby>騎士<rt>きし</rt></ruby>が来た。", "is_translated": False},
+        ])
+        scan_rep = explore.scan_project(str(self.project))
+        rprof = scan_rep["overview"]["ruby_profile"]
+        self.assertEqual(rprof["ruby_lines"], 2)
+        self.assertIn("aozora_angle_ruby", rprof["formats"])
+        self.assertIn("html_ruby", rprof["formats"])
+        self.assertIn("Ruby / furigana profile", explore.format_scan_markdown(scan_rep))
+
+        p_jp_id = prompt.build_prompt("batch", "Japanese", "Indonesian")
+        self.assertIn("dewa", p_jp_id)
+        self.assertIn("em dashes", p_jp_id)
+        self.assertIn("diacritics", p_jp_id)
         p_en_id = prompt.build_prompt("batch", "English", "Indonesian")
         self.assertIn("English to Indonesian localization", p_en_id)
         self.assertIn("hiks", p_en_id)
+        self.assertIn("dewa", p_en_id)
         p_jp_en = prompt.build_prompt("batch", "Japanese", "English")
         self.assertIn("Japanese to English localization", p_jp_en)
+        self.assertIn("em dashes", p_jp_en)
 
         data = cstl_io.build_minimal_cstl("P", source_lang="English", target_lang="Indonesian")
         data["prompt_header"] = ""

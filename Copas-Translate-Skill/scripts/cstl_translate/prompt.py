@@ -11,46 +11,49 @@ from .cstl_io import ensure_cstl, load_cstl
 LOCALIZATION_RULES = """Translate visual novel text from {{sourceLang}} to {{targetLang}}.
 - Preserve exact meaning, nuance, speaker register, and scene knowledge boundaries. Make dialogue sound spoken and narration flow naturally.
 - Use clear, everyday language easy for general readers to grasp; avoid obscure, archaic, or stiff dictionary words unless a character's voice demands it.
+- Write human prose without AI slop: minimize em dashes (`—` / ` -- `, restructure with `.`, `,`, `...`, `:`, or natural phrasing instead of shifting into `:` / `;` spam; reserve `—` only for abrupt mid-speech cut-offs from source), normally use straight quotes `""` / `''` (avoid curly `“ ”`/`‘ ’` unless the VN explicitly uses them or `「」`), reduce diacritics (`é/è/ü/ā/ō/ū` -> plain ASCII Latin unless locked in glossary), avoid `not just X, but Y` formulas, unprompted trailing melodrama, artificial staccato, synonym cycling, and scare-quote/all-caps/exclamation stacking. Never invent details not in the source, and do not over-sterilize genuine character voice.
 - Infer omitted subjects/pronouns from context without inventing uncertain facts, speakers, or relationships.
-- Obey the locked glossary. Keep `trans_name` in the exact same form as source `name` (given name -> given name, surname -> surname; never swap). Use Hepburn for unlisted Japanese names.
-- Preserve all tags, placeholders, `<br>`, `\\n`, and trailing spaces verbatim.
+- Obey the locked glossary. Keep `trans_name` in the exact same form as source `name` (given name -> given name, surname -> surname; never swap). Use plain Hepburn without macrons for unlisted Japanese names.
+- Preserve all non-ruby tags, placeholders, `<br>`, `\\n`, bare `[r]` (KAG line break), and trailing spaces verbatim. For ruby text / furigana (universal `<ruby>Teks<rt>Ruby</rt></ruby>`, or raw engine syntax if un-normalized): use phonetic kanji readings as reference only and omit ruby markup in the final output; keep explanatory/semantic/ateji ruby in `<ruby>Teks<rt>Ruby</rt></ruby>` (or exact source engine syntax if un-normalized) with both base and gloss translated.
 - Strictly 1:1 lines: keep exact `line_num`, order, and dialogue/narration status. Never merge, split, add, or drop lines. Context/reference fields are read-only.
 """
 
 JP_ID_RULES = """Japanese to Indonesian localization:
 - Pronouns & address: match speaker × addressee and scene (never force one global aku/kamu or saya/Anda; use saya/Anda when formal distance calls for it; drop pronouns when natural in Indonesian). Strictly forbid `gue/gua/gw/lo/lu/elo/elu`—use `aku/kamu` or `aku/kau` instead, unless the user explicitly specifies otherwise. Japanese 私/僕/俺 shows persona, not fixed Indonesian pronouns.
 - Honorifics & kinship: keep Japanese forms matching the source by default (Nii-san, Nee-chan, Onii-san, Onee-chan, Sensei, Senpai, -san, -kun, -chan, -sama) instead of Bang/Kak/Bu/Pak, unless instructed otherwise. Do not guess ambiguous kanji name readings.
-- Grammar & particles: track directionality (-てあげる/-てもらう/-てくれる), passives/causatives, negation, and modality. Translate aizuchi/particles (なるほど, そう, ね/よ) by function, not fixed glosses. Avoid spamming telah, adalah, oleh karena itu, or stacked "yang".
+- Cultural restraint & deity terms: keep natural, setting-faithful Indonesian without forced local wisdom ("kearifan lokal") or local religious idioms (`Astaghfirullah`, `Alhamdulillah`, `Masya Allah`, `Ya Allah`, `Gusti`). For `神`/`神様`/`女神`, prefer `"dewa"` / `"para dewa"` / `"dewi"` over `"Tuhan"` or real-world God names unless the story explicitly depicts a monotheistic religion; render casual exclamations neutrally (`Astaga`, `Ya ampun`, `Syukurlah`).
+- Grammar, particles & anti-slop prose: track directionality (-てあげる/-てもらう/-てくれる), passives/causatives, negation, and modality. Translate aizuchi/particles (なるほど, そう, ね/よ) by function, not fixed glosses. Avoid spamming telah, adalah, oleh karena itu, bureaucratic connectors (`kendati demikian`, `sehubungan dengan itu`, `dalam rangka`), formal inflation (`memanfaatkan`->`pakai/gunakan`, `melaksanakan`->`lakukan`, `memperoleh`->`dapat`), `yang mana`/`di mana` relative calques (`rumah tempat` not `rumah di mana`), stacked "yang", contrast/dichotomy formulas (`bukan sekadar X melainkan Y`, `ini bukan soal X`), trailing melodramatic tack-ons, em-dash (`—`) padding, curly quotes (`“ ”`/`‘ ’` when using normal `""`/`''`), and diacritics (`kafe`, `klise`, `Tokyo`).
 - SFX & vocal cues: localize into natural Indonesian by context (emm/hmm/anu/ehm, akh/aduh/hup/mmm, *hiks*/sesenggukan, srot..., hah..., deg, glek, cih/ck, uhuk, deg-degan) — NEVER output English comic SFX (uh/uhhh, uhm, erm, hng/mmph, snif/sniff, sob, sigh, gasp, gulp, groan, hmph, tch, cough, pant, smirk).
 """
 
 JP_ID_REVIEW_RULES = """Japanese to Indonesian review:
-- Verify meaning first: who-to-whom, negation, modality, dropped clauses, register, and scene knowledge boundaries.
-- Fix unnatural Indonesian: stiff calques (telah/adalah/yang bloat), pronoun/honorific drift, hard-to-read archaic words, and leftover English SFX (uh/uhhh, snif/sniff, sigh, gasp, gulp, hmph, tch -> emm/ehm/hmm, *hiks*/sesenggukan, hah, deg, glek, cih/ck). Do not rewrite valid lines over style preference.
+- Verify meaning first: who-to-whom, negation, modality, dropped clauses, explanatory/ateji ruby subtext, register, and scene knowledge boundaries.
+- Fix unnatural Indonesian: stiff calques (telah/adalah/yang bloat, `yang mana`/`di mana` relative clauses, bureaucratic connectors & formal inflation), pronoun/honorific drift, hard-to-read archaic words, em-dash (`—`) overuse, stray curly quotes (`“ ”`/`‘ ’` when project uses `""`/`''`), unnecessary diacritics (`é/è/ā/ō/ū`), excessive local wisdom / religious God names (`Alhamdulillah`, `Astaghfirullah`, `Ya Allah`, or `"Tuhan"` where `"dewa"` / neutral wording fits), AI-slop clusters (`bukan sekadar X melainkan Y`, `ini bukan soal X`, trailing melodrama, fake staccato, synonym cycling), and leftover English SFX (uh/uhhh, snif/sniff, sigh, gasp, gulp, hmph, tch -> emm/ehm/hmm, *hiks*/sesenggukan, hah, deg, glek, cih/ck). Do not rewrite valid lines or over-sterilize genuine character voice.
 - Preserve glossary, confirmed decisions, and accepted fixes; cite brief source evidence for each edit.
 """
 
 EN_ID_RULES = """English to Indonesian localization:
 - Pronouns & address: match speaker × addressee from context (kakak/adik/abang/mbak/pak/bu; use saya/Anda when formal, aku/kamu or aku/kau when close — never one global default, and strictly forbid gue/gua/gw/lo/lu/elo/elu unless the user explicitly specifies otherwise).
-- Natural syntax: avoid tense spam (telah/sudah/sedang/akan), stiff di-... oleh passives, nominalization chains, and stacked "yang". Translate idioms and phrasal verbs by intent in clear, everyday Indonesian.
+- Cultural restraint & deity terms: avoid forced local wisdom ("kearifan lokal") or local religious idioms (`Astaghfirullah`, `Alhamdulillah`, `Masya Allah`, `Ya Allah`, `Gusti`). Prefer `"dewa"` / `"para dewa"` / `"dewi"` over `"Tuhan"` or real-world God names in fantasy/polytheistic/general contexts (reserve `"Tuhan"` for explicit monotheistic scenes), and localize `Oh my God!` / `Thank God!` neutrally (`Astaga!`, `Ya ampun!`, `Syukurlah!`).
+- Natural syntax & anti-slop prose: avoid tense spam (telah/sudah/sedang/akan), stiff di-... oleh passives, nominalization chains, stacked "yang", `yang mana`/`di mana` relative calques, bureaucratic inflation (`memanfaatkan`/`melaksanakan`/`kendati demikian`), `bukan sekadar X melainkan Y`, trailing melodramatic tack-ons, em-dash (`—`) overuse (restructure with `.`, `,`, `...`, `:`, without `:`/`;` spam), stray curly quotes (normally use `""`/`''`), and diacritics (`kafe`, `klise`, `naif`). Translate idioms and phrasal verbs by intent in clear, everyday Indonesian without over-sterilizing voice.
 - SFX & vocal cues: localize into Indonesian by context (emm/ehm/hmm/anu, *hiks*/sesenggukan, hah..., deg, glek, uhuk, cih/ck, terengah-engah) — NEVER leave English SFX (uh/uhhh, uhm, erm, snif/sniff, sob, sigh, gasp, gulp, groan, hmph, tch, cough, pant, smirk).
 """
 
 EN_ID_REVIEW_RULES = """English to Indonesian review:
 - Verify meaning first: idioms/phrasal verbs, negation, pronoun reference, and dropped modifiers/clauses.
-- Fix translationese (telah/adalah/passive bloat, yang-stacking, overly bookish words) and replace leftover English SFX (uh/uhhh, snif/sniff, sigh, gasp, gulp, hmph, tch -> emm/ehm/hmm, *hiks*/sesenggukan, hah, deg, glek, cih/ck) without altering valid voice.
+- Fix translationese (telah/adalah/passive bloat, yang-stacking, `yang mana`/`di mana` calques, bureaucratic/bookish inflation), em-dash (`—`) overuse, stray curly quotes (when using `""`/`''`), unnecessary diacritics, forced local religious idioms / `"Tuhan"` where `"dewa"` or neutral wording fits, AI-slop prose clusters, and leftover English SFX (uh/uhhh, snif/sniff, sigh, gasp, gulp, hmph, tch -> emm/ehm/hmm, *hiks*/sesenggukan, hah, deg, glek, cih/ck) without altering valid voice.
 - Preserve glossary, redlines, and accepted fixes; cite source evidence for meaning/style fixes.
 """
 
 JP_EN_RULES = """Japanese to English localization:
 - Restore omitted subjects/objects cleanly from context without repeating names awkwardly.
 - Match each speaker's register with natural English diction and contractions; keep narrative tense consistent (past tense unless specified).
-- Follow project honorific policy (-san/-kun/-chan/-sama/-senpai/-sensei) and Hepburn spellings. Render aizuchi, particles, and onomatopoeia idiomatically (avoid stiff calques like "It can't be helped").
+- Follow project honorific policy (-san/-kun/-chan/-sama/-senpai/-sensei) and plain Hepburn spellings without macrons unless locked in glossary. Minimize em dashes (`—` / ` -- `) in favor of `.`, `,`, `...`, `:`, or rephrasing (reserve `—` only for abrupt mid-speech cut-offs), and avoid AI-slop tells (`It's not just X, it's Y`, trailing `-ing` verdicts, fake staccato, synonym cycling) without over-sterilizing character voice. Render aizuchi, particles, and onomatopoeia idiomatically.
 """
 
 JP_EN_REVIEW_RULES = """Japanese to English review:
 - Verify meaning first: omitted subjects/objects, te-ageru/morau/kureru directionality, negation, modality, and knowledge boundaries.
-- Fix stiff Japanese calques, awkward repetitions, and tense slips while preserving valid voice, glossary, and honorific policy.
+- Fix stiff Japanese calques, em-dash (`—`) overuse, unnecessary macrons/diacritics, AI-slop prose clusters, awkward repetitions, and tense slips while preserving valid voice, glossary, and honorific policy.
 """
 
 
@@ -207,7 +210,7 @@ def project_prompt_info(data: dict, task: str = "translate", line_count=None, in
         if langpair.lang_code(tl or "Indonesian") == "id":
             if langpair.lang_code(sl or "Japanese") == "ja":
                 instruction += " Unless the saved prompt or user specifies otherwise, keep Japanese honorifics/kinship forms matching the source (Nii-san, Nee-chan, Onii-san, Onee-chan, Sensei, Senpai, -san/-kun/-chan/-sama) rather than Bang/Kak/Bu/Pak."
-            instruction += " Use clear, everyday Indonesian easy for general readers to grasp (using saya/Anda when formal distance calls for it; strictly forbid gue/gua/gw/lo/lu/elo/elu unless the user specifies otherwise), and localize all SFX/fillers into natural Indonesian (emm/ehm/hmm, akh/aduh, *hiks*, srot..., hah..., deg, glek, uhuk, cih/ck) — never leave English SFX (uh/uhhh, snif/sniff, sigh, gasp, gulp, hmph, tch)."
+            instruction += " Use clear, everyday Indonesian easy for general readers to grasp (using saya/Anda when formal distance calls for it; strictly forbid gue/gua/gw/lo/lu/elo/elu unless the user specifies otherwise), minimize em dashes (`—`) and diacritics (`é/è/ā/ō/ū`), avoid forced local wisdom/religious idioms and prefer `dewa`/`para dewa` over `Tuhan` or real-world God names unless monotheistic, avoid AI-slop tells without over-sterilizing voice, and localize all SFX/fillers into natural Indonesian (emm/ehm/hmm, akh/aduh, *hiks*, srot..., hah..., deg, glek, uhuk, cih/ck) — never leave English SFX (uh/uhhh, snif/sniff, sigh, gasp, gulp, hmph, tch)."
     return {
         "task": task,
         "prompt_field": field,

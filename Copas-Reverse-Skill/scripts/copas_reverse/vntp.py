@@ -26,6 +26,16 @@ KANA_RE = re.compile(r"[\u3040-\u30FF]")  # hiragana + katakana
 # Control-ish tokens that must survive translation: tags, placeholders,
 # escapes, printf-style specifiers.
 TOKEN_RE = re.compile(r"<[^<>]+>|\{[^{}]+\}|%[0-9a-zA-Z]|\\[a-zA-Z]|\[[^\[\]]+\]")
+CANONICAL_RUBY_TAG_RE = re.compile(r"</?(?:ruby|rt|rb|rp)>", re.I)
+
+
+def _unbalanced_canonical_ruby(msg: str) -> list[str]:
+    counts: dict[str, int] = {}
+    for raw in CANONICAL_RUBY_TAG_RE.findall(msg):
+        closing = raw.startswith("</")
+        name = raw[2:-1].lower() if closing else raw[1:-1].lower()
+        counts[name] = counts.get(name, 0) + (-1 if closing else 1)
+    return sorted(k for k, v in counts.items() if v != 0)
 
 
 def load_vntp(path: str) -> list[dict]:
@@ -69,6 +79,9 @@ def check_file(path: str, against: str | None = None) -> dict:
             res["errors"].append(f"entry {i}: names must be an array of strings")
         if name is not None and names is not None:
             res["warnings"].append(f"entry {i}: both 'name' and 'names' present")
+        bad_ruby = _unbalanced_canonical_ruby(msg)
+        if bad_ruby:
+            res["errors"].append(f"entry {i}: unbalanced ruby tag(s): {', '.join(bad_ruby)}")
         for tok in TOKEN_RE.findall(msg):
             tokens_out[tok] = tokens_out.get(tok, 0) + 1
         if KANA_RE.search(msg):
@@ -84,11 +97,16 @@ def check_file(path: str, against: str | None = None) -> dict:
             res["errors"].append(
                 f"line count mismatch: input {len(src)} vs output {len(entries)}")
         tokens_in: CounterLike = {}
+        src_has_ruby = False
         for e in src:
             if isinstance(e, dict) and isinstance(e.get("message"), str):
+                if CANONICAL_RUBY_TAG_RE.search(e["message"]):
+                    src_has_ruby = True
                 for tok in TOKEN_RE.findall(e["message"]):
                     tokens_in[tok] = tokens_in.get(tok, 0) + 1
-        drift = _token_drift(tokens_in, tokens_out)
+        cmp_in = {k: v for k, v in tokens_in.items() if not (src_has_ruby and CANONICAL_RUBY_TAG_RE.fullmatch(k))}
+        cmp_out = {k: v for k, v in tokens_out.items() if not (src_has_ruby and CANONICAL_RUBY_TAG_RE.fullmatch(k))}
+        drift = _token_drift(cmp_in, cmp_out)
         if drift:
             res["errors"].append(f"control token drift vs input: {drift}")
     return res

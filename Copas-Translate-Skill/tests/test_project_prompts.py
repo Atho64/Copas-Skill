@@ -66,6 +66,8 @@ class ProjectPromptTests(unittest.TestCase):
         self.assertIn("line_num, trans_message, and trans_name", packet["instruction"])
         self.assertIn("given name -> given name", packet["instruction"])
         self.assertIn("Nii-san", packet["instruction"])
+        self.assertIn("dewa", packet["instruction"])
+        self.assertIn("em dashes", packet["instruction"])
         self.assertEqual(packet["prompts"]["prompt_header"], self.prompts["prompt_header"])
         self.assertEqual(self.project.read_bytes(), pristine)
 

@@ -19,6 +19,7 @@ HARD_KINDS = (
     "speaker_invented",
     "structural_tokens",
     "markup_order",
+    "ruby_unbalanced",
     "trailing_space",
 )
 LIMIT_KINDS = (

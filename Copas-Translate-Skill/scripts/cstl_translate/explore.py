@@ -20,7 +20,7 @@ import os
 import re
 from pathlib import Path
 
-from . import langpair, scan as scan_mod, state
+from . import integrity, langpair, scan as scan_mod, state
 from .cstl_io import ensure_cstl, load_cstl, ordered_lines
 from .helpers import has_cjk, latin_boundary_search, normalize_apostrophes
 
@@ -143,6 +143,9 @@ def scan_project(cstl_path: str, locked_path: str = "", max_samples: int = 4) ->
     file_buckets: collections.OrderedDict[str, list[dict]] = collections.OrderedDict()
     kagikakko = dbl_quotes = 0
     markup_hits: collections.Counter[str] = collections.Counter()
+    ruby_formats: collections.Counter[str] = collections.Counter()
+    ruby_lines = 0
+    ruby_samples: list[dict] = []
     for ln in lines:
         fn = ln.get("file") or "(default)"
         file_buckets.setdefault(fn, []).append(ln)
@@ -153,6 +156,18 @@ def scan_project(cstl_path: str, locked_path: str = "", max_samples: int = 4) ->
             dbl_quotes += 1
         for m in re.findall(r"</?[A-Za-z][^<>\r\n]*>|\[[A-Za-z_]+|\{[0-9A-Za-z_]+\}|%[sd]", msg):
             markup_hits[m] += 1
+        rfmts = integrity.detect_ruby_formats(msg)
+        if rfmts:
+            ruby_lines += 1
+            for rf in rfmts:
+                ruby_formats[rf] += 1
+            if len(ruby_samples) < 5:
+                ruby_samples.append({
+                    "line_num": int(ln["line_num"]),
+                    "file": fn,
+                    "formats": rfmts,
+                    "text": msg.replace("\n", "\\n")[:100],
+                })
 
     files_summary = []
     for fn, items in file_buckets.items():
@@ -467,6 +482,11 @@ def scan_project(cstl_path: str, locked_path: str = "", max_samples: int = 4) ->
                 "use_dialogue_tags": data.get("use_dialogue_tags") is not False,
             },
             "markup_tokens": dict(markup_hits.most_common(12)),
+            "ruby_profile": {
+                "ruby_lines": ruby_lines,
+                "formats": dict(ruby_formats.most_common(10)),
+                "samples": ruby_samples,
+            },
         },
         "files": files_summary,
         "speakers": speakers_out,
@@ -493,6 +513,8 @@ def format_scan_markdown(rep: dict) -> str:
         "",
         f"- **Total workable lines**: {ov['total_workable_lines']} ({ov['dialogue_lines']} dialogue, {ov['narration_lines']} narration) across **{ov['file_count']}** file(s)",
         f"- **Quote / tag profile**: kagikakko={ov['quote_profile']['kagikakko_lines']}, double_quotes={ov['quote_profile']['double_quote_lines']}, dialogue_tags={ov['quote_profile']['use_dialogue_tags']}",
+        f"- **Ruby / furigana profile**: {ov.get('ruby_profile', {}).get('ruby_lines', 0)} line(s)"
+        + (f" ({', '.join(f'{k}={v}' for k, v in ov['ruby_profile']['formats'].items())})" if ov.get("ruby_profile", {}).get("formats") else " (none detected)"),
         "",
         "## 1. Scene / File Map",
         "| File | Lines | Count (Dlg/Nar) | Top Speakers | Opening Preview |",

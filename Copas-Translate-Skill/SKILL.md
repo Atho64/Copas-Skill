@@ -160,17 +160,18 @@ Confirm the mode during Phase 0:
 ### Parallel Bundle Loop (Large VNs with Cross-Subagent Continuity)
 See [references/parallel_translation.md](references/parallel_translation.md). `batch bundle` automatically slices `work/scene_briefs.json` (`Story So Far`, `Handoff State from Previous Subagent`, `Global Identity Truths`, active shifts, callbacks, and `traps`) into each `bundle_<N>.md` so subagents never lose context across chunks:
 ```bash
-<PFX> -m cstl_translate.batch split work/project.copas --target 250 --out-dir work/par --context 20 --require-approval
-<PFX> -m cstl_translate.batch bundle work/project.copas work/par/grp_*_src.json --locked work/glossary.locked.json --include work/STYLE_GUIDE.md work/CATATAN_CERITA.md --require-approval
+<PFX> -m cstl_translate.batch split work/project.copas --target 250 --out-dir work/par_w1 --context 20 --require-approval
+<PFX> -m cstl_translate.batch bundle work/project.copas work/par_w1/grp_*_src.json --locked work/glossary.locked.json --include work/STYLE_GUIDE.md work/CATATAN_CERITA.md --require-approval
 # Workers read ONE bundle_N.md and write ONE trans_N.jsonl + newterms_N.txt (+ optional uncertain_N.jsonl for puns/nuance)
-<PFX> -m cstl_translate.batch validate work/par/grp_1_src.json work/par/trans_1.jsonl --project work/project.copas
-<PFX> -m cstl_translate.glossary merge-newterms --locked work/glossary.locked.json work/par/newterms_*.txt --apply --inject work/project.copas
-<PFX> -m cstl_translate.batch write work/project.copas work/par/trans_*.jsonl --require-approval
-# Mode H Co-Pilot triage after each wave (or anytime human edits a scene):
-<PFX> -m cstl_translate.copilot checkpoint work/project.copas --par-dir work/par --out work/WAVE_CHECKPOINT.md
+<PFX> -m cstl_translate.batch validate work/par_w1/grp_1_src.json work/par_w1/trans_1.jsonl --project work/project.copas
+<PFX> -m cstl_translate.batch write work/project.copas work/par_w1/trans_*.jsonl --require-approval
+# Mode H: run checkpoint FIRST so the user confirms/adjusts new terms and HUMAN_QUESTIONS.md before merging:
+<PFX> -m cstl_translate.copilot checkpoint work/project.copas --par-dir work/par_w1 --out work/WAVE_1.md
+# After user sign-off in Mode H (or directly after dry-run conflict check in Mode A/C):
+<PFX> -m cstl_translate.glossary merge-newterms --locked work/glossary.locked.json work/par_w1/newterms_*.txt --apply --inject work/project.copas
 <PFX> -m cstl_translate.copilot resolve work/project.copas work/HUMAN_QUESTIONS.md
 ```
-Watch live worker progress anytime with `progress work/project.copas --once | --watch | --line | --serve 8765 --open`.
+Use a fresh `--out-dir` / `--par-dir` per wave (`work/par_w1`, `work/par_w2`, ...) so previous waves' `newterms_*.txt` do not re-appear in later checkpoints. Watch live worker progress anytime with `progress work/project.copas --once | --watch | --line | --serve 8765 --open`.
 
 ---
 
@@ -202,7 +203,8 @@ Suppress reviewed false positives (e.g. intentional pronoun drops) with `verify 
 ### Slim Adversarial Review & External/Dual-Model Review
 To eliminate subtle mistranslations (`誰が誰に`, modality, flipped negation, dropped clauses) and translationese (`telah/adalah/yang` bloat, stiff dialogue) that single-pass polish misses:
 - Full protocol: [references/adversarial_review.md](references/adversarial_review.md)
-- Defect taxonomy (A–E + 15 symptoms): [references/review_taxonomy.md](references/review_taxonomy.md)
+- Defect taxonomy (A–E + 20 symptoms): [references/review_taxonomy.md](references/review_taxonomy.md)
+- Anti-AI-slop prose & typography guide: [references/antislop_prose.md](references/antislop_prose.md)
 - Role prompt templates (Blind Reader, Reviewer, Challenger, Consistency Auditor): [references/review_prompts.md](references/review_prompts.md)
 - External / dual-model review (`cache dump`, `review import`, `review dual-merge`): [references/external_review.md](references/external_review.md)
 

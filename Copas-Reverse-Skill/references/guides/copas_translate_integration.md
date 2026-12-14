@@ -26,7 +26,11 @@ export CSTL_PY=python
 CT="PYTHONPATH=$CT_SKILL/scripts $CSTL_PY"
 CR="PYTHONPATH=$CR_SKILL/scripts $CSTL_PY"
 
-# 1. id_input -> project (specify --source-lang / --target-lang when not Japanese -> Indonesian)
+# 1. (Optional, if engine has ruby/furigana) normalize engine ruby -> universal `<ruby>Teks<rt>Ruby</rt></ruby>`
+#    See references/guides/ruby_normalization.md for all supported engines (advhd, bgi, circus, kirikiri_scn, nexas, renpy, etc.)
+$CR -m copas_reverse.ruby normalize "$WORK/id_input_raw" --engine <engine> --out "$WORK/id_input"
+
+# 2. id_input -> project (specify --source-lang / --target-lang when not Japanese -> Indonesian)
 $CT -m cstl_translate.parse --input "$WORK/id_input" --out "$WORK/project.copas" --name "My VN"
 $CT -m cstl_translate.cache stats "$WORK/project.copas"
 
@@ -66,9 +70,10 @@ $CT -m cstl_translate.audit "$WORK/project.copas" --out "$WORK/audit.json"
 $CT -m cstl_translate.export --cstl "$WORK/project.copas" --output "$WORK/out_zip" --format copas-zip
 $CT -m cstl_translate.export --cstl "$WORK/project.copas" --output "$WORK/id_output" --format json
 
-# 6. gate before backfill
+# 6. gate before backfill (+ denormalize kept explanatory `<ruby>` back to engine syntax if normalized in step 1)
 $CR -m copas_reverse.vntp pair "$WORK/id_input" "$WORK/id_output"
 $CR -m copas_reverse.vntp validate "$WORK/id_output" --against "$WORK/id_input"
+$CR -m copas_reverse.ruby denormalize "$WORK/id_output" --engine <engine> --out "$WORK/id_output_engine"
 ```
 
 Notes:

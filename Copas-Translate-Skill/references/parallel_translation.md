@@ -85,7 +85,7 @@ Send identical system instructions first (maximizes prompt caching) and have eac
   ```bash
   <PFX> -m cstl_translate.glossary merge-newterms --locked work/glossary.locked.json work/par/newterms_*.txt
   ```
-  If `CONFLICT` appears (two workers rendered the same new term differently), unify the `trans_*.jsonl` files first, then run with `--apply --inject work/project.copas`.
+  If `CONFLICT` appears (two workers rendered the same new term differently), unify the `trans_*.jsonl` files first. In **Mode H**, pause for `copilot checkpoint` (using a per-wave `--par-dir`, e.g. `work/par_w1`) so the user can review `newterms_*.txt` in `WAVE_1.md` **before** running `glossary merge-newterms ... --apply --inject work/project.copas`; in **Mode A/C**, run `--apply --inject work/project.copas` once conflicts are cleared.
 
 ### 8. Serial Write-Back + Mechanical QA Loop
 ```bash
